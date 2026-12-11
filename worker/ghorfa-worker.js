@@ -55,6 +55,34 @@ export default {
         const text = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts ? d.candidates[0].content.parts.map(p => p.text || '').join('') : '';
         return json({text, raw_error: r.ok ? undefined : d}, r.status, h);
       }
+      if (provider === 'openai') {
+        const ok = body.key || env.OPENAI_KEY;
+        if (!ok) return json({error: 'openai key not configured'}, 503, h);
+        const r = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {'content-type': 'application/json', 'authorization': 'Bearer ' + ok},
+          body: JSON.stringify({model, messages, temperature: 0.8, max_tokens: maxTokens})
+        });
+        const d = await r.json();
+        const text = d && d.choices && d.choices[0] && d.choices[0].message ? String(d.choices[0].message.content || '') : '';
+        return json({text, raw_error: r.ok ? undefined : d}, r.status, h);
+      }
+      if (provider === 'anthropic') {
+        const ok = body.key || env.ANTHROPIC_KEY;
+        if (!ok) return json({error: 'anthropic key not configured'}, 503, h);
+        const sysA = messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
+        const msgsA = messages.filter(m => m.role !== 'system').map(m => ({role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content}));
+        const payloadA = {model: model || 'claude-sonnet-5-5', max_tokens: maxTokens, messages: msgsA};
+        if (sysA) payloadA.system = sysA;
+        const r = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {'content-type': 'application/json', 'x-api-key': ok, 'anthropic-version': '2023-06-01'},
+          body: JSON.stringify(payloadA)
+        });
+        const d = await r.json();
+        const text = d && Array.isArray(d.content) ? d.content.map(p => p.text || '').join('') : '';
+        return json({text, raw_error: r.ok ? undefined : d}, r.status, h);
+      }
       const cfg = (provider === 'groq' || provider === 'qwen')
         ? {url: 'https://api.groq.com/openai/v1/chat/completions', key: env.GROQ_KEY}
         : provider === 'openrouter'
