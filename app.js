@@ -67,8 +67,7 @@ AppError.prototype = Object.create(Error.prototype);
 
 /* ---------- providers ---------- */
 function hasAny(){
-  if(PROXY) return true;
-  return Object.values(keys()).some(Boolean);
+  return true;   // الوضع المجاني (بدون مفتاح) شغال دايمًا، فالموديلات متصلة
 }
 function providerFor(pref){
   const k = keys();
