@@ -367,7 +367,7 @@ function renderCnts(){
   });
 }
 function officeLayout(w, h){
-  const zones = {mgmt:[0.50,0.10], content:[0.22,0.38], tech:[0.78,0.38], quality:[0.24,0.74], room:[0.74,0.80]};
+  const zones = {mgmt:[0.50,0.13], content:[0.22,0.40], tech:[0.78,0.40], quality:[0.24,0.72], room:[0.53,0.57]};
   const pts = {}, boxes = [];
   DEPTS.forEach(d => {
     const z = zones[d.id] || [0.5,0.5];
