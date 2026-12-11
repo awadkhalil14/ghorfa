@@ -961,3 +961,35 @@ function boot(){
   }
 }
 document.addEventListener('DOMContentLoaded', boot);
+
+/* ---------- حماية: لو حصل خطأ أو التطبيق مافتحش، رسالة واضحة + زرار تحديث ---------- */
+(function(){
+  function heal(){
+    var jobs = [];
+    try { if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){ jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(r){ return r.unregister(); })); })); } } catch(e){}
+    try { if(window.caches && caches.keys){ jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); })); } } catch(e){}
+    function go(){ var u = './index.html?fresh=' + Date.now(); try { location.replace(u); } catch(e){ location.href = u; } }
+    Promise.all(jobs).catch(function(){}).then(function(){ setTimeout(go, 40); });
+    setTimeout(go, 1200);
+  }
+  window.__ghorfaHeal = heal;
+  function banner(msg){
+    try {
+      if(document.getElementById('bootfail') || !document.body) return;
+      var d = document.createElement('div'); d.id = 'bootfail';
+      d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:64px;z-index:99999;background:#8C1D1D;color:#fff;font:600 12.5px/1.6 system-ui,sans-serif;padding:10px 12px;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.35)';
+      var t = document.createElement('div'); t.textContent = 'حصل خطأ والتطبيق مافتحش. دوس تحديث وجرّب تاني.'; t.style.marginBottom = '6px';
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = 'تحديث';
+      b.style.cssText = 'background:#fff;color:#8C1D1D;border:0;border-radius:8px;padding:7px 16px;font:700 12.5px system-ui,sans-serif';
+      b.addEventListener('click', heal);
+      d.appendChild(t); d.appendChild(b);
+      if(msg){ var sm = document.createElement('div'); sm.textContent = String(msg).slice(0,140); sm.style.cssText = 'opacity:.85;font-weight:400;margin-top:6px;font-size:11px'; d.appendChild(sm); }
+      document.body.appendChild(d);
+    } catch(e){}
+  }
+  window.addEventListener('error', function(e){ banner(e && e.message); });
+  window.addEventListener('unhandledrejection', function(e){ var r = e && e.reason; banner(r && (r.message || r)); });
+  setTimeout(function(){
+    try { if(!document.querySelector('[id^="scr-"].on')) banner('التطبيق مافتحش'); } catch(e){}
+  }, 5000);
+})();
