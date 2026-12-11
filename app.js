@@ -8,7 +8,7 @@ const AGENTS = [
   {id:'salma',   name:'سلمى',   role:'مسوّقة ومحتوى',  desc:'الهوك والكابشن والهاشتاجات',           color:'#B23A5E', model:'groq'},
   {id:'tarek',   name:'طارق',   role:'مراجع لغوي',     desc:'بيصحّح العربي والتشكيل قبل التسليم',   color:'#2A6BB0', model:'gemini'},
   {id:'mona',    name:'منى',    role:'مبرمجة',         desc:'بتكتب الكود وتجرّبه',                  color:'#1F8A70', model:'groq'},
-  {id:'youssef', name:'يوسف',   role:'وكيل تطبيقات',   desc:'بيرتّب الخطوات ويربط الأدوات',         color:'#8A6D3B', model:'gemini'},
+  {id:'youssef', name:'يوسف',   role:'وكيل تطبيقات',   desc:'بيرتّب الخطوات ويربط الأدوات',         color:'#8A6D3B', model:'qwen'},
   {id:'hala',    name:'هالة',   role:'محاسبة وتسعير',  desc:'بتحسب التكلفة والسعر والهامش',         color:'#7A4E9C', model:'gemini'},
   {id:'nour',    name:'نور',    role:'حسابات وفواتير', desc:'بتجهّز الفواتير والمتابعة',             color:'#A64B2A', model:'groq'},
   {id:'reem',    name:'ريم',    role:'مختبر جودة',     desc:'بتختبر الناتج قبل ما يتسلّم',          color:'#3B6E8F', model:'gemini'}
@@ -17,6 +17,7 @@ const PROXY = 'https://ghorfa-proxy.insa14021.workers.dev';   // سيرفر ال
 const MODELS = {
   gemini:     {label:'Gemini',      full:'Gemini 3.5 Flash',            limit:250,  color:'#245C9B', keyUrl:'https://aistudio.google.com/apikey', model:'gemini-3.5-flash'},
   groq:       {label:'Groq',        full:'Groq · GPT-OSS 120B',         limit:1000, color:'#9A5A08', keyUrl:'https://console.groq.com/keys',      model:'openai/gpt-oss-120b'},
+  qwen:       {label:'Qwen',        full:'Qwen 3.8 27B · Groq',          limit:1000, color:'#7A3E9A', keyUrl:'https://console.groq.com/keys',      model:'qwen/qwen3.8-27b'},
   openrouter: {label:'OpenRouter',  full:'OpenRouter · Nemotron 3 Ultra',limit:50,   color:'#5A3E9A', keyUrl:'https://openrouter.ai/keys',         model:'nvidia/nemotron-3-ultra-550b-a55b:free'},
   free:       {label:'مجاني',       full:'بدون مفتاح · رد واحد كل 45 ثانية', limit:20, color:'#2A7F62', keyUrl:'',                                   model:'openai-fast'}
 };
