@@ -1,6 +1,6 @@
 /* غرفة الوكلاء — service worker */
-const CACHE = 'ghorfa-v8';
-const ASSETS = ['./', './index.html', './app.js?v=7', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'ghorfa-v9';
+const ASSETS = ['./', './index.html', './app.js?v=8', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
