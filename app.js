@@ -5,18 +5,20 @@ const AGENTS = [
   {id:'amir',    name:'أمير',   role:'مدير المكتب',    desc:'يقسّم الشغل ويجمّع الناتج',            color:'#0E7C6B', model:'gemini'},
   {id:'rana',    name:'رنا',    role:'باحثة سوق',      desc:'بتجيب أرقام وأفكار من السوق',          color:'#B0720C', model:'gemini'},
   {id:'karim',   name:'كريم',   role:'كاتب سكريبت',    desc:'بيحوّل الفكرة لكلام وشغل جاهز',        color:'#6B4EA8', model:'groq'},
-  {id:'salma',   name:'سلمى',   role:'مسوّقة ومحتوى',  desc:'الهوك والكابشن والهاشتاجات',           color:'#B23A5E', model:'openrouter'},
+  {id:'salma',   name:'سلمى',   role:'مسوّقة ومحتوى',  desc:'الهوك والكابشن والهاشتاجات',           color:'#B23A5E', model:'groq'},
   {id:'tarek',   name:'طارق',   role:'مراجع لغوي',     desc:'بيصحّح العربي والتشكيل قبل التسليم',   color:'#2A6BB0', model:'gemini'},
   {id:'mona',    name:'منى',    role:'مبرمجة',         desc:'بتكتب الكود وتجرّبه',                  color:'#1F8A70', model:'groq'},
-  {id:'youssef', name:'يوسف',   role:'وكيل تطبيقات',   desc:'بيرتّب الخطوات ويربط الأدوات',         color:'#8A6D3B', model:'openrouter'},
+  {id:'youssef', name:'يوسف',   role:'وكيل تطبيقات',   desc:'بيرتّب الخطوات ويربط الأدوات',         color:'#8A6D3B', model:'gemini'},
   {id:'hala',    name:'هالة',   role:'محاسبة وتسعير',  desc:'بتحسب التكلفة والسعر والهامش',         color:'#7A4E9C', model:'gemini'},
-  {id:'nour',    name:'نور',    role:'حسابات وفواتير', desc:'بتجهّز الفواتير والمتابعة',             color:'#A64B2A', model:'openrouter'},
-  {id:'reem',    name:'ريم',    role:'مختبر جودة',     desc:'بتختبر الناتج قبل ما يتسلّم',          color:'#3B6E8F', model:'groq'}
+  {id:'nour',    name:'نور',    role:'حسابات وفواتير', desc:'بتجهّز الفواتير والمتابعة',             color:'#A64B2A', model:'groq'},
+  {id:'reem',    name:'ريم',    role:'مختبر جودة',     desc:'بتختبر الناتج قبل ما يتسلّم',          color:'#3B6E8F', model:'gemini'}
 ];
+const PROXY = '';   // سيرفر المفاتيح — بيتحدد بعد النشر
 const MODELS = {
-  gemini:     {label:'Gemini',      full:'Gemini 2.5 Flash',          limit:250,  color:'#245C9B', keyUrl:'https://aistudio.google.com/apikey', model:'gemini-2.5-flash'},
-  groq:       {label:'Groq',        full:'Groq · Llama 3.3 70B',      limit:1000, color:'#9A5A08', keyUrl:'https://console.groq.com/keys',      model:'llama-3.3-70b-versatile'},
-  openrouter: {label:'OpenRouter',  full:'OpenRouter · مجاني',        limit:50,   color:'#5A3E9A', keyUrl:'https://openrouter.ai/keys',         model:'meta-llama/llama-3.3-70b-instruct:free'}
+  gemini:     {label:'Gemini',      full:'Gemini 3.5 Flash',            limit:250,  color:'#245C9B', keyUrl:'https://aistudio.google.com/apikey', model:'gemini-3.5-flash'},
+  groq:       {label:'Groq',        full:'Groq · GPT-OSS 120B',         limit:1000, color:'#9A5A08', keyUrl:'https://console.groq.com/keys',      model:'openai/gpt-oss-120b'},
+  openrouter: {label:'OpenRouter',  full:'OpenRouter · Nemotron 3 Ultra',limit:50,   color:'#5A3E9A', keyUrl:'https://openrouter.ai/keys',         model:'nvidia/nemotron-3-ultra-550b-a55b:free'},
+  free:       {label:'مجاني',       full:'بدون مفتاح · رد واحد كل 45 ثانية', limit:20, color:'#2A7F62', keyUrl:'',                                   model:'openai-fast'}
 };
 const LS = {keys:'ghorfa_keys_v1', models:'ghorfa_models_v1', usage:'ghorfa_usage_v1', msgs:'ghorfa_msgs_v1', result:'ghorfa_result_v1', mode:'ghorfa_mode_v1'};
 const DEFAULT_TASK = 'سكريبت فيديو عروض المنظفات — 30 ثانية';
@@ -64,32 +66,54 @@ function AppError(kind, provider, extra){
 AppError.prototype = Object.create(Error.prototype);
 
 /* ---------- providers ---------- */
+function hasAny(){
+  if(PROXY) return true;
+  return Object.values(keys()).some(Boolean);
+}
 function providerFor(pref){
   const k = keys();
   if(k[pref]) return pref;
-  const alt = Object.keys(MODELS).find(p => k[p]);
-  return alt || pref;
+  if(PROXY && pref !== 'free') return pref;
+  const alt = Object.keys(MODELS).find(p => p !== 'free' && k[p]);
+  return alt || 'free';
 }
 async function callModel(provider, system, user){
   if(!navigator.onLine) throw new AppError('net', provider);
-  const k = keys()[provider];
-  if(!k) throw new AppError('nokey', provider);
   if(atLimit(provider)) throw new AppError('rate', provider);
+  const k = keys()[provider];
   const mdl = models()[provider] || MODELS[provider].model;
-  let url, body, headers = {'content-type':'application/json'};
-  if(provider === 'gemini'){
-    url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mdl) + ':generateContent?key=' + encodeURIComponent(k);
-    body = {systemInstruction:{parts:[{text:system}]}, contents:[{role:'user', parts:[{text:user}]}], generationConfig:{temperature:0.8, maxOutputTokens:900}};
-  } else if(provider === 'groq'){
-    url = 'https://api.groq.com/openai/v1/chat/completions';
-    headers['authorization'] = 'Bearer ' + k;
-    body = {model:mdl, messages:[{role:'system',content:system},{role:'user',content:user}], temperature:0.8, max_tokens:900};
-  } else {
-    url = 'https://openrouter.ai/api/v1/chat/completions';
-    headers['authorization'] = 'Bearer ' + k;
-    headers['HTTP-Referer'] = location.origin;
-    headers['X-Title'] = 'Ghorfat Al-Wokala';
-    body = {model:mdl, messages:[{role:'system',content:system},{role:'user',content:user}], temperature:0.8, max_tokens:900};
+  const msgs = [{role:'system', content:system}, {role:'user', content:user}];
+  let url = '', body = null, headers = {'content-type':'application/json'}, via = '';
+
+  if(k){
+    via = 'key';
+    if(provider === 'gemini'){
+      url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mdl) + ':generateContent?key=' + encodeURIComponent(k);
+      body = {systemInstruction:{parts:[{text:system}]}, contents:[{role:'user', parts:[{text:user}]}], generationConfig:{temperature:0.8, maxOutputTokens:1200, thinkingConfig:{thinkingBudget:0}}};
+    } else if(provider === 'groq'){
+      url = 'https://api.groq.com/openai/v1/chat/completions';
+      headers['authorization'] = 'Bearer ' + k;
+      body = {model:mdl, messages:msgs, temperature:0.8, max_tokens:900};
+    } else if(provider === 'openrouter'){
+      url = 'https://openrouter.ai/api/v1/chat/completions';
+      headers['authorization'] = 'Bearer ' + k;
+      headers['HTTP-Referer'] = location.origin;
+      headers['X-Title'] = 'Ghorfat Al-Wokala';
+      body = {model:mdl, messages:msgs, temperature:0.8, max_tokens:900};
+    }
+  }
+  if(!url){
+    if(PROXY && provider !== 'free'){
+      via = 'proxy';
+      url = PROXY + '/chat';
+      body = {provider:provider, model:mdl, messages:msgs, max_tokens:900};
+    } else if(provider === 'free'){
+      via = 'free';
+      url = 'https://text.pollinations.ai/openai';
+      body = {model:'openai-fast', messages:msgs, max_tokens:900};
+    } else {
+      throw new AppError('nokey', provider);
+    }
   }
   let res;
   try {
@@ -100,15 +124,21 @@ async function callModel(provider, system, user){
   let data = null;
   try { data = await res.json(); } catch(e){}
   if(!res.ok){
-    const reason = data && data.error ? String(data.error.status || data.error.code || data.error.type || '') : '';
-    const detail = data && data.error ? String(data.error.message || '') : '';
+    const err = data && data.error;
+    const reason = err ? String(err.status || err.code || err.type || '') : '';
+    const detail = err ? String(err.message || '') : (data && data.raw_error ? JSON.stringify(data.raw_error).slice(0, 300) : '');
     if(res.status === 401 || res.status === 403 || reason === 'INVALID_ARGUMENT' || reason === 'API_KEY_INVALID' || /api key|unauthor|invalid_api_key/i.test(detail)) throw new AppError('auth', provider);
     if(res.status === 429) throw new AppError('rate', provider);
-    if(res.status === 404 || /model/i.test(detail) && /not found|not exist|decommission/i.test(detail)) throw new AppError('model', provider, mdl);
+    if(res.status === 404 || /model/i.test(detail) && /not found|not exist|decommission|no longer available/i.test(detail)) throw new AppError('model', provider, mdl);
+    if(res.status === 503) throw new AppError('nokey', provider);
     throw new AppError('server', provider, res.status);
   }
   let text = '';
-  if(provider === 'gemini'){
+  if(via === 'proxy'){
+    text = String(data && data.text || '');
+  } else if(via === 'free'){
+    text = data && data.choices && data.choices[0] && data.choices[0].message ? String(data.choices[0].message.content || '') : '';
+  } else if(provider === 'gemini'){
     const c = data && data.candidates && data.candidates[0];
     text = c && c.content && c.content.parts ? c.content.parts.map(p => p.text || '').join('') : '';
   } else {
@@ -290,6 +320,13 @@ function renderSettings(){
   const w = $('#providers'); if(!w) return;
   const k = keys(), md = models();
   w.innerHTML = '';
+  if(PROXY){
+    const nb = el('div','pblock');
+    nb.appendChild(el('div','pn', 'المفاتيح مربوطة من السيرفر ✓'));
+    const t = el('div'); t.style.cssText = 'font-size:11px;color:#5C6B63;line-height:1.7;margin-top:4px';
+    t.textContent = 'الوكلاء بيشتغلوا من غير ما تحط أي مفتاح. الخانات اللي تحت اختيارية لو عايز مفتاحك انت.';
+    nb.appendChild(t); w.appendChild(nb);
+  }
   Object.keys(MODELS).forEach(p => {
     const m = MODELS[p];
     const b = el('div','pblock');
@@ -432,8 +469,34 @@ async function demoRun(task){
   finishResult(task, DEMO_OUT, 'demo');
 }
 
+
+/* ---------- نداء واحد للوضع المجاني ---------- */
+async function roomOnce(task){
+  const sys = 'انت المنسق بتاع "غرفة الوكلاء": فريق شغل مصري صغير بيشتغل على طلب العميل.\n' +
+    'الفريق: أمير (مدير المكتب) يقسّم الشغل، رنا (باحثة سوق)، كريم (كاتب سكريبت)، سلمى (مسوّقة ومحتوى)، طارق (مراجع لغوي)، هالة (محاسبة وتسعير)، منى (مبرمجة)، يوسف (وكيل تطبيقات)، نور (حسابات وفواتير)، ريم (مختبر جودة).\n' +
+    'مش كلهم لازم يتكلموا: 3 لـ 5 وكلاء بس حسب الطلب.\n' +
+    'قواعد: كل وكيل بالعامية المصرية، جمل قصيرة عملية، كل واحد يبني على اللي قبله وميكررش، الأرقام بالحروف اللاتينية، وآخر واحد ريم تقفل.\n' +
+    'رد بـ JSON بس من غير أي كلام قبله أو بعده: {"plan":["خطوة","خطوة"],"turns":[{"agent":"amir","text":"..."}],"output":"الناتج النهائي الكامل جاهز للنسخ"}';
+  const raw = await callModel('free', sys, 'المهمة: ' + task);
+  let data = null;
+  try { const m = raw.match(/\{[\s\S]*\}/); data = JSON.parse(m ? m[0] : raw); } catch(e){ data = null; }
+  if(!data || !Array.isArray(data.turns) || !data.turns.length) throw new AppError('empty', 'free');
+  addMsg({kind:'agent', agent:'amir', name:'أمير', role:'مدير المكتب', text:'قريت المهمة: «' + task + '». قسّمتها كده: ' + (Array.isArray(data.plan) ? data.plan.join('، ') : 'شغل متوازي على الفريق') + '.', modelLabel:MODELS.free.full});
+  for(const t of data.turns){
+    const a = agentOf(t.agent) || agentOf('karim');
+    typing(a.id);
+    await sleep(700);
+    clearTyping();
+    addMsg({kind:'agent', agent:a.id, name:a.name, role:a.role, text:String(t.text || '').trim(), modelLabel:MODELS.free.full});
+    await sleep(120);
+  }
+  const out = String(data.output || '').trim() || data.turns.map(t => String(t.text || '')).join('\n\n');
+  finishResult(task, out, 'live');
+}
+
 /* ---------- live run ---------- */
 async function liveRun(task){
+  if(providerFor('gemini') === 'free' && !keys().gemini) return roomOnce(task);
   const plan = await managerPlan(task);
   const mp = providerFor('gemini');
   addMsg({kind:'agent', agent:'amir', name:'أمير', role:'مدير المكتب', text:'قسّمت المهمة على ' + plan.length + ' وكلاء: ' + plan.map(s => agentOf(s.agent).name).join('، ') + '.', modelLabel:MODELS[mp].full});
@@ -468,7 +531,7 @@ async function send(){
   const inp = $('#inp');
   const text = (inp.value || '').trim();
   if(!text) return;
-  if(state.mode === 'live' && !Object.values(keys()).some(Boolean)){
+  if(state.mode === 'live' && !hasAny()){
     toast('مفيش مفاتيح. هيفضل تجريبي لحد ما تحط مفتاح.');
     setMode('demo');
   }
@@ -499,7 +562,7 @@ function boot(){
   const savedMsgs = load(LS.msgs, []); if(Array.isArray(savedMsgs)) state.msgs = savedMsgs;
   state.result = load(LS.result, null);
   const savedMode = load(LS.mode, 'demo');
-  setMode(Object.values(keys()).some(Boolean) ? savedMode : 'demo');
+  setMode(hasAny() ? savedMode : 'demo');
   paint(); renderResult();
 
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -507,7 +570,7 @@ function boot(){
   $('#backFromSettings').addEventListener('click', () => setTab('room'));
   $('#modeBtn').addEventListener('click', () => {
     const next = state.mode === 'demo' ? 'live' : 'demo';
-    if(next === 'live' && !Object.values(keys()).some(Boolean)){ toast('حط مفتاح الأول من الإعدادات'); renderSettings(); setTab('settings'); return; }
+    if(next === 'live' && !hasAny()){ toast('حط مفتاح الأول من الإعدادات'); renderSettings(); setTab('settings'); return; }
     setMode(next); toast(next === 'live' ? 'وضع لايف: بيتصل بالموديلات' : 'وضع تجريبي: ردود جاهزة');
   });
   $('#clearKeys').addEventListener('click', () => {
