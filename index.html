@@ -1,0 +1,227 @@
+<!doctype html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>غرفة الوكلاء</title>
+<meta name="theme-color" content="#0E7C6B">
+<meta name="description" content="غرفة وكلاء: موديلات مجانية بأدوار بتتكلم مع بعض وتطلع شغل جاهز">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="الوكلاء">
+<style>
+:root{
+  --bg:#F6F4EE; --surface:#FFFFFF; --ink:#1C2A25; --muted:#6E7C76; --line:#E6E1D6;
+  --brand:#0E7C6B; --brand-soft:#E4F1EE; --warn:#B0720C; --warn-soft:#FBF6E9; --err:#B23A5E; --err-soft:#FBEAEF;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:'Noto Sans Arabic',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+#app{height:100%;height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto;background:var(--bg)}
+.top{flex:0 0 auto;background:var(--surface);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:9px}
+.logo{width:34px;height:34px;border-radius:11px;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex:0 0 34px}
+.top .tt{flex:1;min-width:0}
+.top h1{margin:0;font-size:16px;font-weight:700;line-height:1.3}
+.top .st{font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:34px;height:34px;border-radius:10px;background:#F2EFE7;border:1px solid var(--line);color:#4C5A54;display:flex;align-items:center;justify-content:center;font-size:15px;flex:0 0 34px;cursor:pointer}
+.mode{border:1px solid var(--line);background:#F2EFE7;color:#4C5A54;border-radius:999px;padding:5px 9px;font-size:10.5px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:4px;flex:0 0 auto}
+.mode .d{width:6px;height:6px;border-radius:50%;background:var(--warn)}
+.mode.live{background:var(--brand-soft);border-color:#BFE0D8;color:var(--brand)}
+.mode.live .d{background:var(--brand)}
+main{flex:1 1 auto;min-height:0;position:relative}
+.scr{position:absolute;inset:0;display:none;flex-direction:column}
+.scr.on{display:flex}
+.chips{flex:0 0 auto;background:var(--surface);border-bottom:1px solid var(--line);padding:8px 12px 9px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{display:flex;align-items:center;gap:5px;background:#F6F4EE;border:1px solid var(--line);border-radius:999px;padding:4px 8px 4px 7px;flex:0 0 auto}
+.chip .dot{width:6px;height:6px;border-radius:50%;flex:0 0 6px}
+.chip .nm{font-size:10.5px;font-weight:700}
+.chip .rl{font-size:9.5px;color:var(--muted)}
+.chat{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 12px 6px;display:flex;flex-direction:column;gap:9px;scroll-behavior:smooth}
+.msg{max-width:88%;align-self:flex-start;animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.msg .who{display:flex;align-items:center;gap:5px;margin-bottom:3px;font-size:10.5px;color:var(--muted)}
+.msg .who b{font-size:11px;font-weight:700}
+.msg .bub{background:var(--surface);border:1px solid var(--line);border-radius:14px;border-top-right-radius:4px;padding:8px 10px;font-size:13px;line-height:1.65;white-space:pre-wrap;word-wrap:break-word}
+.msg .mdl{font-size:9px;color:#9AA6A0;margin-top:3px;font-weight:600}
+.msg.me{align-self:flex-end}
+.msg.me .bub{background:var(--brand);border-color:var(--brand);color:#fff;border-radius:14px;border-top-right-radius:14px;border-top-left-radius:4px}
+.msg.err .bub{background:var(--err-soft);border-color:#F0C9D5;color:#8C2B47}
+.msg.sys{align-self:center;max-width:100%}
+.msg.sys .bub{background:transparent;border:0;color:var(--muted);font-size:11px;padding:0;text-align:center}
+.typing{display:flex;gap:3px;align-items:center;padding:3px 2px}
+.typing i{width:5px;height:5px;border-radius:50%;background:#B9C4BF;display:block;animation:bl 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bl{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+.empty{padding:16px 14px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
+.empty h2{font-size:15px;color:var(--ink);margin:2px 0 6px}
+.sugg{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.sugg button{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:right;font-family:inherit;font-size:12.5px;color:var(--ink);cursor:pointer}
+.sugg button:active{background:#F1EEE6}
+.banner{margin:0 12px;padding:7px 10px;border-radius:10px;background:var(--warn-soft);border:1px solid #EADFC4;color:#6B5A33;font-size:10.5px;line-height:1.5;flex:0 0 auto;margin-top:8px}
+.inputbar{flex:0 0 auto;background:var(--surface);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:7px}
+.inputbar textarea{flex:1;min-width:0;min-height:38px;max-height:110px;border-radius:19px;background:#F3F0E8;border:1px solid var(--line);padding:9px 13px;font-family:inherit;font-size:13px;color:var(--ink);resize:none;line-height:1.5;outline:none}
+.inputbar textarea:focus{border-color:#BFE0D8;background:#fff}
+.inputbar .send{width:38px;height:38px;border-radius:50%;background:var(--brand);border:0;display:flex;align-items:center;justify-content:center;flex:0 0 38px;cursor:pointer}
+.inputbar .send:disabled{background:#C9D3CF}
+.inputbar .send svg{width:18px;height:18px;color:#fff}
+.body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 12px 16px}
+.seclabel{font-size:10.5px;font-weight:700;color:var(--muted);margin:0 2px 8px}
+.acard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 11px;display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.av{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700;flex:0 0 36px}
+.acard .info{flex:1;min-width:0}
+.acard .nm{font-size:12.5px;font-weight:700;line-height:1.35}
+.acard .rl{font-size:10.5px;color:var(--muted);line-height:1.45;margin-top:1px}
+.acard .rt{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.badge{font-size:9px;font-weight:700;padding:3px 7px;border-radius:6px;background:#F2EFE7;color:#5C6A64;white-space:nowrap}
+.badge.gemini{background:#E8F0FB;color:#245C9B}
+.badge.groq{background:#FBEFE4;color:#9A5A08}
+.badge.openrouter{background:#F0EAFB;color:#5A3E9A}
+.key{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:700}
+.key.ok{color:var(--brand)}.key.no{color:var(--warn)}
+.key .d{width:5px;height:5px;border-radius:50%}
+.key.ok .d{background:var(--brand)}.key.no .d{background:var(--warn)}
+.usecard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 11px;margin-bottom:6px}
+.usecard .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.usecard .nm{font-size:11.5px;font-weight:700}
+.usecard .val{font-size:10px;color:var(--muted);font-weight:600}
+.track{height:6px;border-radius:3px;background:#EFECE3;overflow:hidden}
+.fill{height:100%;border-radius:3px;transition:width .3s}
+.note{background:var(--warn-soft);border:1px solid #EADFC4;border-radius:12px;padding:9px 11px;font-size:10.5px;line-height:1.6;color:#6B5A33;margin-top:4px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:8px}
+.card .k{font-size:10px;font-weight:700;color:var(--brand);margin-bottom:5px}
+.card .v{font-size:13px;line-height:1.75;white-space:pre-wrap;word-wrap:break-word}
+.acts{display:flex;gap:7px;margin-top:2px}
+.btn{flex:1;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;border:0;font-family:inherit;cursor:pointer}
+.btn.p{background:var(--brand);color:#fff}
+.btn.s{background:var(--surface);border:1px solid var(--line);color:#3C4A44}
+.btn.d{background:#FBEAEF;border:1px solid #F0C9D5;color:#8C2B47}
+.btn:disabled{opacity:.55}
+.pblock{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:9px}
+.pblock .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.pblock .pn{font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px}
+.pblock .pn .d{width:7px;height:7px;border-radius:50%}
+.field{margin-bottom:7px}
+.field label{display:block;font-size:10.5px;color:var(--muted);font-weight:700;margin-bottom:4px}
+.field input{width:100%;height:38px;border-radius:10px;border:1px solid var(--line);background:#FAF8F3;padding:0 11px;font-family:inherit;font-size:12.5px;color:var(--ink);outline:none}
+.field input[dir=ltr]{text-align:left}
+.field input:focus{border-color:#BFE0D8;background:#fff}
+.plink{font-size:10.5px;color:var(--brand);font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:3px}
+.pstat{font-size:10px;font-weight:700}
+.pstat.ok{color:var(--brand)}.pstat.no{color:var(--muted)}
+.savenote{font-size:10.5px;color:var(--brand);font-weight:700;min-height:14px;margin:2px 2px 8px}
+nav{flex:0 0 auto;background:var(--surface);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-around;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;color:#9DA9A3;font-weight:700;font-family:inherit;padding:2px 10px;cursor:pointer;position:relative}
+nav button svg{width:20px;height:20px;display:block;color:#9DA9A3}
+nav button.on{color:var(--brand)}
+nav button.on svg{color:var(--brand)}
+nav .dotbadge{position:absolute;top:0;left:6px;width:6px;height:6px;border-radius:50%;background:var(--brand);display:none}
+nav .dotbadge.on{display:block}
+.toast{position:fixed;left:50%;bottom:118px;transform:translateX(-50%) translateY(8px);background:#1C2A25;color:#fff;font-size:11.5px;padding:8px 13px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;z-index:9;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.ideac{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:10px 11px;margin-bottom:7px;display:flex;align-items:center;gap:9px;cursor:pointer}
+.ideac:active{background:#F1EEE6}
+.ideac .t{flex:1;min-width:0}
+.ideac .t b{display:block;font-size:12.5px;line-height:1.45;font-weight:700}
+.ideac .t span{display:block;font-size:10.5px;color:var(--muted);line-height:1.45;margin-top:1px}
+.ideac .go{font-size:10px;font-weight:700;color:var(--brand);background:var(--brand-soft);border-radius:8px;padding:5px 9px;flex:0 0 auto}
+.lvl{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:9px 11px;margin-bottom:6px;display:flex;gap:9px;align-items:flex-start}
+.lvl .n{width:20px;height:20px;border-radius:7px;background:var(--brand-soft);color:var(--brand);font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 20px;margin-top:1px}
+.lvl .s{flex:1;min-width:0}
+.lvl .s b{display:block;font-size:12px;font-weight:700;line-height:1.4}
+.lvl .s span{display:block;font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:1px}
+.lvl.cur{border-color:#BFE0D8;background:#F3FAF8}
+.errbtn{margin-top:7px;display:flex;width:fit-content;align-items:center;gap:4px;background:#fff;border:1px solid #F0C9D5;color:#8C2B47;font-family:inherit;font-size:11px;font-weight:700;padding:5px 10px;border-radius:8px;cursor:pointer}
+.spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <div class="logo">و</div>
+    <div class="tt">
+      <h1>غرفة الوكلاء</h1>
+      <div class="st" id="sub">10 وكلاء · مستعدين</div>
+    </div>
+    <button class="mode" id="modeBtn" type="button"><span class="d"></span><span id="modeTxt">تجريبي</span></button>
+    <button class="iconbtn" id="gear" type="button" aria-label="الإعدادات">⚙</button>
+  </div>
+
+  <main>
+    <section class="scr on" id="scr-room">
+      <div class="chips" id="chips"></div>
+      <div class="banner" id="demoBanner">وضع تجريبي: الردود جاهزة عشان تشوف الشكل بس. مفيش أي موديل بيتصل.</div>
+      <div class="chat" id="chat"></div>
+      <div class="inputbar">
+        <textarea id="inp" rows="1" placeholder="اكتب المهمة للوكلاء…"></textarea>
+        <button class="send" id="send" type="button" aria-label="ابعت"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5 21 12 3 3.5v6.6L14 12 3 13.9z"/></svg></button>
+      </div>
+    </section>
+
+    <section class="scr" id="scr-agents">
+      <div class="body">
+        <div class="seclabel">الوكلاء والأدوار</div>
+        <div id="agentList"></div>
+        <div class="seclabel" style="margin-top:12px">حد الاستخدام النهارده</div>
+        <div id="usage"></div>
+        <div class="note">الطبقة المجانية ليها حد رسايل في اليوم وبيترجع تلقائي. العداد بيتحسب على جهازك وبيتصفّر كل يوم الساعة ١٢ بالليل.</div>
+      </div>
+    </section>
+
+    <section class="scr" id="scr-ideas">
+      <div class="body">
+        <div class="seclabel">اكتب فكرة جديدة</div>
+        <div class="card" style="padding:10px 11px">
+          <textarea id="ideaInp" rows="2" placeholder="اكتب فكرتك بجملة واحدة… الوكلاء هيشتغلوا عليها" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#FAF8F3;padding:9px 11px;font-family:inherit;font-size:12.5px;color:var(--ink);resize:none;outline:none;line-height:1.6"></textarea>
+          <button class="btn p" id="ideaGo" type="button" style="width:100%;margin-top:8px">ابدأ بالفكرة دي</button>
+        </div>
+
+        <div class="seclabel" style="margin-top:12px">أفكار البيزنس — دوس على واحدة والوكلاء يبدأوا</div>
+        <div id="ideaList"></div>
+
+        <div class="seclabel" style="margin-top:14px">٦ مستويات لبناء الوكلاء</div>
+        <div id="levels"></div>
+        <div class="note">انت دلوقتي على المستوى التالت: وكيل لكل وظيفة وفوقهم مدير يتابعهم. اللي بعده ربط الخطوات بأتمتة (n8n و Zapier).</div>
+      </div>
+    </section>
+
+    <section class="scr" id="scr-result">
+      <div class="body" id="resultBody"></div>
+    </section>
+
+    <section class="scr" id="scr-settings">
+      <div class="body">
+        <div class="seclabel">المفاتيح والموديلات</div>
+        <div id="providers"></div>
+        <div class="savenote" id="saveNote"></div>
+        <div class="acts" style="margin-bottom:10px">
+          <button class="btn s" id="resetUsage" type="button">صفّر العدادات</button>
+          <button class="btn d" id="clearKeys" type="button">امسح المفاتيح</button>
+        </div>
+        <div class="note">المفاتيح بتتخزن على جهازك انت بس (في المتصفح) ومش بتتبعت لأي حد غير الموديل نفسه. مفيش سيرفر في النص.</div>
+        <div class="seclabel" style="margin-top:14px">إزاي تجيب كل مفتاح</div>
+        <div class="card" style="font-size:12px;line-height:1.85">
+          <b>Gemini:</b> افتح aistudio.google.com/apikey، سجّل بحساب جوجل، «Create API key»، وانسخ المفتاح.<br>
+          <b>Groq:</b> افتح console.groq.com/keys، سجّل دخول، «Create API Key»، وانسخه.<br>
+          <b>OpenRouter:</b> افتح openrouter.ai/keys، سجّل دخول، «Create key»، وانسخه. الموديلات اللي آخرها :free مجانية.
+        </div>
+        <button class="btn s" id="backFromSettings" type="button" style="width:100%;margin-top:6px">رجوع</button>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button data-tab="room" class="on" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15a2 2 0 0 1-2 2H8l-4 3V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></svg>الغرفة</button>
+    <button data-tab="agents" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3 2.5-4.8 5.5-4.8s5.5 1.8 5.5 4.8"/><path d="M16.5 5.6a3 3 0 0 1 0 5.6"/><path d="M18.5 19.5c0-2.1-.7-3.6-1.8-4.4"/></svg>الوكلاء</button>
+    <button data-tab="ideas" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .8 1.6v.5h5.4v-.5c0-.6.3-1.2.8-1.6A6 6 0 0 0 12 3z"/></svg>أفكار</button>
+    <button data-tab="result" type="button"><span class="dotbadge" id="resDot"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12.5h6"/><path d="M9.5 16.5h4"/></svg>الناتج</button>
+  </nav>
+  <div class="toast" id="toast"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

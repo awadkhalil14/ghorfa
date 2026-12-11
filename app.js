@@ -1,0 +1,532 @@
+'use strict';
+
+/* ---------- data ---------- */
+const AGENTS = [
+  {id:'amir',    name:'أمير',   role:'مدير المكتب',    desc:'يقسّم الشغل ويجمّع الناتج',            color:'#0E7C6B', model:'gemini'},
+  {id:'rana',    name:'رنا',    role:'باحثة سوق',      desc:'بتجيب أرقام وأفكار من السوق',          color:'#B0720C', model:'gemini'},
+  {id:'karim',   name:'كريم',   role:'كاتب سكريبت',    desc:'بيحوّل الفكرة لكلام وشغل جاهز',        color:'#6B4EA8', model:'groq'},
+  {id:'salma',   name:'سلمى',   role:'مسوّقة ومحتوى',  desc:'الهوك والكابشن والهاشتاجات',           color:'#B23A5E', model:'openrouter'},
+  {id:'tarek',   name:'طارق',   role:'مراجع لغوي',     desc:'بيصحّح العربي والتشكيل قبل التسليم',   color:'#2A6BB0', model:'gemini'},
+  {id:'mona',    name:'منى',    role:'مبرمجة',         desc:'بتكتب الكود وتجرّبه',                  color:'#1F8A70', model:'groq'},
+  {id:'youssef', name:'يوسف',   role:'وكيل تطبيقات',   desc:'بيرتّب الخطوات ويربط الأدوات',         color:'#8A6D3B', model:'openrouter'},
+  {id:'hala',    name:'هالة',   role:'محاسبة وتسعير',  desc:'بتحسب التكلفة والسعر والهامش',         color:'#7A4E9C', model:'gemini'},
+  {id:'nour',    name:'نور',    role:'حسابات وفواتير', desc:'بتجهّز الفواتير والمتابعة',             color:'#A64B2A', model:'openrouter'},
+  {id:'reem',    name:'ريم',    role:'مختبر جودة',     desc:'بتختبر الناتج قبل ما يتسلّم',          color:'#3B6E8F', model:'groq'}
+];
+const MODELS = {
+  gemini:     {label:'Gemini',      full:'Gemini 2.5 Flash',          limit:250,  color:'#245C9B', keyUrl:'https://aistudio.google.com/apikey', model:'gemini-2.5-flash'},
+  groq:       {label:'Groq',        full:'Groq · Llama 3.3 70B',      limit:1000, color:'#9A5A08', keyUrl:'https://console.groq.com/keys',      model:'llama-3.3-70b-versatile'},
+  openrouter: {label:'OpenRouter',  full:'OpenRouter · مجاني',        limit:50,   color:'#5A3E9A', keyUrl:'https://openrouter.ai/keys',         model:'meta-llama/llama-3.3-70b-instruct:free'}
+};
+const LS = {keys:'ghorfa_keys_v1', models:'ghorfa_models_v1', usage:'ghorfa_usage_v1', msgs:'ghorfa_msgs_v1', result:'ghorfa_result_v1', mode:'ghorfa_mode_v1'};
+const DEFAULT_TASK = 'سكريبت فيديو عروض المنظفات — 30 ثانية';
+
+const state = {mode:'demo', msgs:[], result:null, running:false};
+
+/* ---------- storage ---------- */
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+const keys = () => load(LS.keys, {gemini:'', groq:'', openrouter:''});
+const models = () => Object.assign({}, Object.fromEntries(Object.entries(MODELS).map(([k,v])=>[k,v.model])), load(LS.models, {}));
+const today = () => new Date().toISOString().slice(0,10);
+function usage(){
+  let u = load(LS.usage, null);
+  if(!u || u.d !== today()){ u = {d:today(), gemini:0, groq:0, openrouter:0}; save(LS.usage, u); }
+  return u;
+}
+function bumpUsage(p){ const u = usage(); u[p] = (u[p]||0)+1; save(LS.usage, u); }
+function atLimit(p){ return (usage()[p]||0) >= MODELS[p].limit; }
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const el = (tag, cls, txt) => { const n = document.createElement(tag); if(cls) n.className = cls; if(txt!=null) n.textContent = txt; return n; };
+const agentOf = id => AGENTS.find(a => a.id === id);
+let toastTimer;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('on'), 2600); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- errors ---------- */
+function AppError(kind, provider, extra){
+  const p = provider ? MODELS[provider] : null;
+  const label = p ? p.label : 'الموديل';
+  const msgs = {
+    nokey:  'محتاج مفتاح ' + label + '. افتح الإعدادات ⚙ وحطه، وبعدها ابعت تاني.',
+    auth:   'المفتاح مش مقبول من ' + label + '. راجع إنك نسخت المفتاح كامل من صفحة المفاتيح.',
+    rate:   label + ' وصل حده النهارده. استنى شوية أو جرّب وكيل على موديل تاني.',
+    net:    'النت قطع قبل ما الرد يوصل. اتأكد من الاتصال وجرّب تاني.',
+    model:  'الموديل «' + (extra || '') + '» مش موجود على ' + label + '. غيّر اسم الموديل في الإعدادات.',
+    server: label + ' رد بخطأ ' + (extra || '') + '. جرّب تاني بعد شوية.',
+    empty:  label + ' رد بكلام فاضي. جرّب تاني.'
+  };
+  this.kind = kind; this.message = msgs[kind] || msgs.server;
+}
+AppError.prototype = Object.create(Error.prototype);
+
+/* ---------- providers ---------- */
+function providerFor(pref){
+  const k = keys();
+  if(k[pref]) return pref;
+  const alt = Object.keys(MODELS).find(p => k[p]);
+  return alt || pref;
+}
+async function callModel(provider, system, user){
+  if(!navigator.onLine) throw new AppError('net', provider);
+  const k = keys()[provider];
+  if(!k) throw new AppError('nokey', provider);
+  if(atLimit(provider)) throw new AppError('rate', provider);
+  const mdl = models()[provider] || MODELS[provider].model;
+  let url, body, headers = {'content-type':'application/json'};
+  if(provider === 'gemini'){
+    url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mdl) + ':generateContent?key=' + encodeURIComponent(k);
+    body = {systemInstruction:{parts:[{text:system}]}, contents:[{role:'user', parts:[{text:user}]}], generationConfig:{temperature:0.8, maxOutputTokens:900}};
+  } else if(provider === 'groq'){
+    url = 'https://api.groq.com/openai/v1/chat/completions';
+    headers['authorization'] = 'Bearer ' + k;
+    body = {model:mdl, messages:[{role:'system',content:system},{role:'user',content:user}], temperature:0.8, max_tokens:900};
+  } else {
+    url = 'https://openrouter.ai/api/v1/chat/completions';
+    headers['authorization'] = 'Bearer ' + k;
+    headers['HTTP-Referer'] = location.origin;
+    headers['X-Title'] = 'Ghorfat Al-Wokala';
+    body = {model:mdl, messages:[{role:'system',content:system},{role:'user',content:user}], temperature:0.8, max_tokens:900};
+  }
+  let res;
+  try {
+    res = await fetch(url, {method:'POST', headers, body:JSON.stringify(body)});
+  } catch(e){
+    throw new AppError('net', provider);
+  }
+  let data = null;
+  try { data = await res.json(); } catch(e){}
+  if(!res.ok){
+    const reason = data && data.error ? String(data.error.status || data.error.code || data.error.type || '') : '';
+    const detail = data && data.error ? String(data.error.message || '') : '';
+    if(res.status === 401 || res.status === 403 || reason === 'INVALID_ARGUMENT' || reason === 'API_KEY_INVALID' || /api key|unauthor|invalid_api_key/i.test(detail)) throw new AppError('auth', provider);
+    if(res.status === 429) throw new AppError('rate', provider);
+    if(res.status === 404 || /model/i.test(detail) && /not found|not exist|decommission/i.test(detail)) throw new AppError('model', provider, mdl);
+    throw new AppError('server', provider, res.status);
+  }
+  let text = '';
+  if(provider === 'gemini'){
+    const c = data && data.candidates && data.candidates[0];
+    text = c && c.content && c.content.parts ? c.content.parts.map(p => p.text || '').join('') : '';
+  } else {
+    text = data && data.choices && data.choices[0] && data.choices[0].message ? String(data.choices[0].message.content || '') : '';
+  }
+  text = text.trim();
+  if(!text) throw new AppError('empty', provider);
+  bumpUsage(provider);
+  renderUsage();
+  return text;
+}
+
+/* ---------- prompts ---------- */
+function transcript(){
+  return state.msgs.filter(m => m.kind === 'agent').map(m => '[' + m.name + ' — ' + m.role + ']: ' + m.text).join('\n\n');
+}
+function systemFor(a){
+  return 'انت ' + a.name + '، ' + a.role + ' في «غرفة الوكلاء»: فريق وكلاء بيشتغل مع بعض على مهمة واحدة. ' + a.desc + '. بتتكلم بالعامية المصرية. ردّك قصير ومباشر (٢ لـ٤ جمل)، وبيبني على كلام اللي قبلك. مفيش مقدمات ولا اعتذار ولا كلام عن نفسك كموديل.';
+}
+async function managerPlan(task){
+  const list = AGENTS.filter(a => a.id !== 'amir').map(a => a.id + ': ' + a.role + ' — ' + a.desc).join('\n');
+  const sys = 'انت أمير، مدير المكتب في «غرفة الوكلاء». مهمتك تقسّم شغل المستخدم على وكلاء متخصصين.';
+  const usr = 'المهمة: ' + task + '\n\nالوكلاء المتاحين:\n' + list + '\n\nاختار من 3 لـ4 وكلاء يناسبوا المهمة، واكتب لكل واحد مهمة قصيرة في سطر. رجّع JSON بس من غير أي كلام تاني بالشكل ده:\n{"steps":[{"agent":"rana","task":"..."}]}';
+  const raw = await callModel(providerFor('gemini'), sys, usr);
+  let steps = [];
+  try {
+    const m = raw.match(/\{[\s\S]*\}/);
+    const parsed = JSON.parse(m ? m[0] : raw);
+    steps = (parsed.steps || []).filter(s => s && agentOf(s.agent) && s.agent !== 'amir').slice(0, 4).map(s => ({agent:s.agent, task:String(s.task || '').slice(0, 300)}));
+  } catch(e){ steps = []; }
+  if(!steps.length) steps = [{agent:'rana',task:'شوف السوق وأقوى زاوية'},{agent:'karim',task:'اكتب النسخة الأولى'},{agent:'salma',task:'ظبط الهوك والكابشن'},{agent:'tarek',task:'راجع العربي'}];
+  return steps;
+}
+
+
+/* ---------- أفكار ---------- */
+const IDEA_GROUPS = [
+  {name:'تعلّم وكورسات', items:[
+    {t:'خبرتك رأس مالك', s:'تحوّل خبرتك لكورسات وفيديوهات'},
+    {t:'مدرب AI في مجالك', s:'بتعلّم الناس الأدوات على شغلك'},
+    {t:'AI Consultant في مجالك', s:'محتوى يعرّفك، وبعده ورشة يوم للشركات'}
+  ]},
+  {name:'محتوى وفيديو', items:[
+    {t:'وكالة تسويق لوحدك', s:'شغل 10 أفراد بشخص واحد', near:true},
+    {t:'استوديو فيديو متخصص', s:'إعلان عيادة، فيلم صغير، فيديو وحدة عقارية', near:true},
+    {t:'بودكاست يتحوّل محتوى', s:'حلقة كاملة تتحوّل ريلز وأنيميشن'}
+  ]},
+  {name:'خدمات بـ AI', items:[
+    {t:'وكالة توظيف بـ Agents', s:'فرز المتقدمين ومتابعة المقابلات'},
+    {t:'نفس الخدمة بسعر أقل', s:'بدون مكتب ومرتبات فريق'},
+    {t:'Onboarding للموظفين الجدد', s:'تدريب أول أسبوع من غير حد يفضل معاهم'},
+    {t:'Agent بسيط للعيادات على واتساب', s:'حجز وتذكير ومتابعة'},
+    {t:'أتمتة: توظيف، محاسبة، خدمة عملاء', s:'شغل متكرر بيشتغل لوحده'}
+  ]},
+  {name:'منتجات رقمية وملموسة', items:[
+    {t:'استوديو منتجات رقمية', s:'فيديو Influencer يتحوّل كورس كامل'},
+    {t:'هدايا وكتب مخصصة على Etsy', s:'قصة الطفل تتحوّل كتاب مطبوع'},
+    {t:'محتوى للأطفال', s:'قصص، كتب تلوين، فيديو'}
+  ]},
+  {name:'Micro SaaS', items:[
+    {t:'برنامج صغير لاحتياج محدد', s:'زي المناقصات والعروض'},
+    {t:'Lead Generation', s:'يدوّر على العملاء ويرتّب المهتمين، تبدأ خدمة وبعدين برنامج'}
+  ]}
+];
+const LEVELS = [
+  {t:'مساحة شغل بالـ AI على الكمبيوتر', s:'اشتراك حوالي 20 دولار في الشهر.'},
+  {t:'مساعد على موبايلك بيشغّل الكمبيوتر', s:'تطلب من الموبايل وهو ينفّذ على الجهاز.'},
+  {t:'وكيل لكل وظيفة، وفوقهم مدير يتابعهم', s:'ده اللي انت فيه دلوقتي في الغرفة دي.'},
+  {t:'أتمتة مرئية زي n8n و Zapier', s:'تربط الخطوات من غير كود.'},
+  {t:'موديل على جهازك', s:'محتاج كارت شاشة قوي، وبيشتغل من غير نت.'},
+  {t:'أدوات المطورين (SDK)', s:'لما تحب تبني حاجة على المقاس.'}
+];
+function renderIdeas(){
+  const w = $('#ideaList'); if(!w) return; w.innerHTML = '';
+  IDEA_GROUPS.forEach(g => {
+    const lab = el('div','seclabel', g.name);
+    lab.style.marginTop = '10px';
+    w.appendChild(lab);
+    g.items.forEach(i => {
+      const c = el('div','ideac');
+      const t = el('div','t');
+      t.appendChild(el('b', null, i.t));
+      t.appendChild(el('span', null, i.s + (i.near ? ' · أقرب لشغلك' : '')));
+      if(i.near) t.querySelector('span').style.color = 'var(--brand)';
+      c.appendChild(t);
+      c.appendChild(el('span','go','ابدأ'));
+      c.addEventListener('click', () => startIdea(i.t + ' — ' + i.s));
+      w.appendChild(c);
+    });
+  });
+  const lv = $('#levels'); lv.innerHTML = '';
+  LEVELS.forEach((l, idx) => {
+    const d = el('div','lvl' + (idx === 2 ? ' cur' : ''));
+    d.appendChild(el('div','n', String(idx + 1)));
+    const s = el('div','s');
+    s.appendChild(el('b', null, l.t));
+    s.appendChild(el('span', null, l.s));
+    d.appendChild(s); lv.appendChild(d);
+  });
+}
+function startIdea(text){
+  if(state.running){ toast('استنى الشغل اللي شغال يخلص'); return; }
+  state.msgs = []; state.result = null;
+  save(LS.msgs, []); save(LS.result, null);
+  $('#resDot').classList.remove('on');
+  renderResult();
+  $('#inp').value = text;
+  setTab('room'); paint();
+  send();
+}
+
+/* ---------- ui ---------- */
+function setTab(name){
+  document.querySelectorAll('.scr').forEach(s => s.classList.remove('on'));
+  const map = {room:'#scr-room', ideas:'#scr-ideas', agents:'#scr-agents', result:'#scr-result', settings:'#scr-settings'};
+  $(map[name]).classList.add('on');
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  if(name === 'result') $('#resDot').classList.remove('on');
+  const subs = {room:'10 وكلاء · ' + (state.mode === 'live' ? 'لايف' : 'وضع تجريبي'), ideas:'اختار فكرة أو اكتب فكرتك', agents:'الأدوار وحدود الطبقة المجانية', result: state.result ? 'آخر ناتج جاهز' : 'لسه مفيش ناتج', settings:'المفاتيح والموديلات'};
+  $('#sub').textContent = subs[name] || '';
+  if(name === 'agents'){ renderAgents(); renderUsage(); }
+  if(name === 'ideas') renderIdeas();
+  if(name === 'result') renderResult();
+}
+function setMode(m){
+  state.mode = m; save(LS.mode, m);
+  const btn = $('#modeBtn');
+  btn.classList.toggle('live', m === 'live');
+  $('#modeTxt').textContent = m === 'live' ? 'لايف' : 'تجريبي';
+  $('#demoBanner').style.display = m === 'live' ? 'none' : 'block';
+  if($('#scr-room').classList.contains('on')) $('#sub').textContent = '10 وكلاء · ' + (m === 'live' ? 'لايف' : 'وضع تجريبي');
+}
+function renderChips(){
+  const w = $('#chips'); w.innerHTML = '';
+  AGENTS.forEach(a => {
+    const c = el('div','chip');
+    const d = el('span','dot'); d.style.background = a.color;
+    c.appendChild(d);
+    c.appendChild(el('span','nm', a.name));
+    c.appendChild(el('span','rl', a.role));
+    w.appendChild(c);
+  });
+}
+function renderAgents(){
+  const w = $('#agentList'); w.innerHTML = '';
+  const k = keys();
+  AGENTS.forEach(a => {
+    const card = el('div','acard');
+    const av = el('div','av', a.name.slice(0,1)); av.style.background = a.color;
+    const info = el('div','info');
+    info.appendChild(el('div','nm', a.name + ' — ' + a.role));
+    info.appendChild(el('div','rl', a.desc));
+    const rt = el('div','rt');
+    rt.appendChild(el('span','badge ' + a.model, MODELS[a.model].label));
+    const key = el('span','key ' + (k[a.model] ? 'ok' : 'no'));
+    key.appendChild(el('span','d'));
+    key.appendChild(document.createTextNode(k[a.model] ? 'المفتاح شغال' : 'محتاج مفتاح'));
+    rt.appendChild(key);
+    card.appendChild(av); card.appendChild(info); card.appendChild(rt);
+    w.appendChild(card);
+  });
+}
+function renderUsage(){
+  const w = $('#usage'); if(!w) return;
+  const u = usage(); w.innerHTML = '';
+  Object.keys(MODELS).forEach(p => {
+    const m = MODELS[p], used = u[p] || 0, pct = Math.min(100, Math.round(used / m.limit * 100));
+    const c = el('div','usecard');
+    const top = el('div','top');
+    top.appendChild(el('span','nm', m.full));
+    top.appendChild(el('span','val', used + ' / ' + m.limit + ' رسالة'));
+    const tr = el('div','track');
+    const f = el('div','fill'); f.style.width = pct + '%'; f.style.background = m.color;
+    tr.appendChild(f); c.appendChild(top); c.appendChild(tr); w.appendChild(c);
+  });
+}
+function renderSettings(){
+  const w = $('#providers'); if(!w) return;
+  const k = keys(), md = models();
+  w.innerHTML = '';
+  Object.keys(MODELS).forEach(p => {
+    const m = MODELS[p];
+    const b = el('div','pblock');
+    const ph = el('div','ph');
+    const pn = el('div','pn');
+    const dot = el('span','d'); dot.style.background = m.color;
+    pn.appendChild(dot); pn.appendChild(document.createTextNode(m.full));
+    const st = el('span','pstat ' + (k[p] ? 'ok' : 'no'), k[p] ? 'المفتاح محفوظ' : 'من غير مفتاح');
+    ph.appendChild(pn); ph.appendChild(st);
+    b.appendChild(ph);
+
+    const f1 = el('div','field');
+    const l1 = el('label', null, 'المفتاح');
+    const i1 = el('input'); i1.type = 'password'; i1.dir = 'ltr'; i1.placeholder = 'الصق المفتاح هنا';
+    i1.value = k[p] || ''; i1.autocomplete = 'off'; i1.spellcheck = false;
+    i1.addEventListener('input', () => { const ks = keys(); ks[p] = i1.value.trim(); save(LS.keys, ks); st.textContent = i1.value.trim() ? 'المفتاح محفوظ' : 'من غير مفتاح'; st.className = 'pstat ' + (i1.value.trim() ? 'ok' : 'no'); $('#saveNote').textContent = 'اتحفظ على جهازك ✓'; });
+    f1.appendChild(l1); f1.appendChild(i1);
+
+    const f2 = el('div','field');
+    const l2 = el('label', null, 'الموديل');
+    const i2 = el('input'); i2.dir = 'ltr'; i2.value = md[p] || m.model; i2.autocomplete = 'off'; i2.spellcheck = false;
+    i2.addEventListener('input', () => { const ms = load(LS.models, {}); ms[p] = i2.value.trim() || m.model; save(LS.models, ms); $('#saveNote').textContent = 'اتحفظ على جهازك ✓'; });
+    f2.appendChild(l2); f2.appendChild(i2);
+
+    const link = el('a','plink','هات مفتاحك من هنا ↗'); link.href = m.keyUrl; link.target = '_blank'; link.rel = 'noopener';
+
+    b.appendChild(f1); b.appendChild(f2); b.appendChild(link);
+    w.appendChild(b);
+  });
+}
+function bubble(m){
+  if(m.kind === 'sys'){ const d = el('div','msg sys'); d.appendChild(el('div','bub', m.text)); return d; }
+  const d = el('div','msg' + (m.kind === 'me' ? ' me' : '') + (m.kind === 'err' ? ' err' : ''));
+  const who = el('div','who');
+  if(m.kind === 'me'){ const b = el('b'); b.style.color = 'var(--brand)'; b.textContent = 'انت'; who.appendChild(b); }
+  else if(m.kind === 'err'){ const b = el('b'); b.style.color = 'var(--err)'; b.textContent = 'تنبيه'; who.appendChild(b); }
+  else { const a = agentOf(m.agent); const b = el('b', null, a ? a.name : m.name); if(a) b.style.color = a.color; who.appendChild(b); who.appendChild(document.createTextNode(' · ' + (a ? a.role : ''))); }
+  d.appendChild(who);
+  const bub = el('div','bub', m.text);
+  d.appendChild(bub);
+  if(m.action){
+    const b = el('button','errbtn', m.action.label); b.type = 'button';
+    b.addEventListener('click', m.action.fn);
+    bub.appendChild(b);
+  }
+  if(m.modelLabel) d.appendChild(el('div','mdl', m.modelLabel));
+  return d;
+}
+function paint(){
+  const c = $('#chat'); c.innerHTML = '';
+  if(!state.msgs.length){
+    const e = el('div','empty');
+    e.appendChild(el('h2', null, 'الغرفة فاضية'));
+    e.appendChild(document.createTextNode('اكتب المهمة تحت، أو ابدأ بواحدة من دول:'));
+    const s = el('div','sugg');
+    ['سكريبت فيديو عروض المنظفات — 30 ثانية','خطة محتوى أسبوع لصفحة المنظفات','فكرة حلقة جديدة للشطورة','عرض سعر لعميل بياخد 20 كرتونة'].forEach(t => {
+      const b = el('button', null, t); b.type = 'button';
+      b.addEventListener('click', () => { $('#inp').value = t; send(); });
+      s.appendChild(b);
+    });
+    e.appendChild(s); c.appendChild(e);
+  } else {
+    state.msgs.forEach(m => c.appendChild(bubble(m)));
+  }
+  c.scrollTop = c.scrollHeight;
+  save(LS.msgs, state.msgs.slice(-40));
+}
+function addMsg(m){ state.msgs.push(m); paint(); }
+function typing(agent){
+  const a = agentOf(agent);
+  const d = el('div','msg'); d.id = 'typing';
+  const who = el('div','who');
+  const b = el('b', null, a.name); b.style.color = a.color;
+  who.appendChild(b); who.appendChild(document.createTextNode(' · ' + a.role));
+  const bub = el('div','bub');
+  const t = el('div','typing'); t.appendChild(el('i')); t.appendChild(el('i')); t.appendChild(el('i'));
+  bub.appendChild(t);
+  d.appendChild(who); d.appendChild(bub);
+  const c = $('#chat'); const old = $('#typing'); if(old) old.remove();
+  c.appendChild(d); c.scrollTop = c.scrollHeight;
+}
+function clearTyping(){ const t = $('#typing'); if(t) t.remove(); }
+
+function renderResult(){
+  const w = $('#resultBody'); w.innerHTML = '';
+  if(!state.result){
+    const e = el('div','empty');
+    e.appendChild(el('h2', null, 'لسه مفيش ناتج'));
+    e.appendChild(document.createTextNode('لما الغرفة تخلص مهمة، الناتج النهائي هيظهر هنا جاهز للنسخ.'));
+    w.appendChild(e); return;
+  }
+  const head = el('div','card');
+  head.appendChild(el('div','k','الناتج النهائي'));
+  head.appendChild(el('div','v', state.result.text));
+  w.appendChild(head);
+  const acts = el('div','acts');
+  const copy = el('button','btn p','انسخ النص'); copy.type = 'button';
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(state.result.text); toast('اتنسخ ✓'); }
+    catch(e){ const ta = document.createElement('textarea'); ta.value = state.result.text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('اتنسخ ✓'); }
+  });
+  const share = el('button','btn s','شارك'); share.type = 'button';
+  share.addEventListener('click', async () => {
+    if(navigator.share){ try { await navigator.share({title:'غرفة الوكلاء', text:state.result.text}); } catch(e){} }
+    else toast('النسخ أسهل: دوس «انسخ النص»');
+  });
+  acts.appendChild(copy); acts.appendChild(share);
+  w.appendChild(acts);
+  const meta = el('div','card'); meta.style.marginTop = '8px';
+  meta.appendChild(el('div','k','المهمة'));
+  meta.appendChild(el('div','v', state.result.task));
+  const small = el('div'); small.style.cssText = 'font-size:10.5px;color:#8A968F;margin-top:6px';
+  small.textContent = (state.result.mode === 'demo' ? 'اتعمل في الوضع التجريبي' : 'اتعمل في الوضع اللايف') + ' · ' + state.result.at;
+  meta.appendChild(small);
+  w.appendChild(meta);
+  const again = el('button','btn s','ابدأ مهمة جديدة'); again.type = 'button'; again.style.width = '100%'; again.style.marginTop = '4px';
+  again.addEventListener('click', () => { state.msgs = []; paint(); setTab('room'); $('#inp').focus(); });
+  w.appendChild(again);
+}
+
+/* ---------- demo run ---------- */
+const DEMO_STEPS = [
+  {agent:'rana',  task:'شوفي السوق وأقوى زاوية',  text:'لقيت إن أقوى زاوية للموضوع ده هي المقارنة بالسعر: 4 من 5 إعلانات محلات منظفات في مصر بتفتح بالسعر قبل/بعد. الجمهور بيتفاعل مع رقم واضح أكتر من أي كلام عام، وأول 3 ثواني هي اللي بتقرر إذا كان هيكمّل ولا لأ.'},
+  {agent:'karim', task:'اكتب النسخة الأولى',      text:'على كده كتبت النسخة الأولى: هوك في أول 3 ثواني بالسعر، وبعده 4 مشاهد قصيرة، كل مشهد منتج واحد ووظيفته، وفي الآخر عنوان المحل والرقمين على الشاشة. مفيش مشهد أطول من 6 ثواني عشان الناس متزهقش.'},
+  {agent:'salma', task:'ظبطي الهوك والكابشن',     text:'النسخة حلوة. ضيفت: الكابشن يبقى سطر واحد فيه مدة العرض، و3 هاشتاجات بس (المحلة + نوع المنتج + تنظيف البيت). والهوك يبدأ بفعل أمر عشان يوقف السكرول.'},
+  {agent:'tarek', task:'راجع العربي قبل التسليم', text:'راجعت العربي: «وفّر» بالتشديد، شلت «جودة عالية» لأنها كانت مكررة مرتين، وظبّطت الفاصلة قبل السعر. الباقي سليم وجاهز للتسليم.'}
+];
+const DEMO_OUT = 'سكريبت فيديو عروض — 30 ثانية\n\nالهوك (0-3 ث): «سائل الأطباق اللي بيخلص بسرعة… خده 4 لتر بسعر أقل.»\n\nالمشاهد:\n1. سائل الأطباق — كلوز على العبوة، السعر الجديد جنب القديم.\n2. الكلور — قبل/بعد على بلاط المطبخ.\n3. معطر الأرضيات — 4 لتر بسعر أقل من الأول.\n4. المشهد الأخير — عنوان المحل والرقمين على الشاشة.\n\nالكابشن: العرض لحد آخر الأسبوع. متاح من المحل أو واتساب.\n\n#عروض_المنظفات #المحلة_الكبرى #تنظيف_البيت\n\nملاحظات المراجعة: «وفّر» بالتشديد، وشيل «جودة عالية» لو اتكررت.';
+
+async function demoRun(task){
+  addMsg({kind:'agent', agent:'amir', name:'أمير', role:'مدير المكتب', text:'قريت المهمة: «' + task + '». قسّمتها على 4 وكلاء بالترتيب: رنا تشوف السوق، كريم يكتب، سلمى تظبط الهوك والكابشن، وطارق يراجع قبل التسليم.', modelLabel:MODELS.gemini.label});
+  for(const s of DEMO_STEPS){
+    const a = agentOf(s.agent);
+    typing(s.agent);
+    await sleep(950);
+    clearTyping();
+    addMsg({kind:'agent', agent:a.id, name:a.name, role:a.role, text:s.text, modelLabel:MODELS[a.model].label});
+    await sleep(120);
+  }
+  finishResult(task, DEMO_OUT, 'demo');
+}
+
+/* ---------- live run ---------- */
+async function liveRun(task){
+  const plan = await managerPlan(task);
+  const mp = providerFor('gemini');
+  addMsg({kind:'agent', agent:'amir', name:'أمير', role:'مدير المكتب', text:'قسّمت المهمة على ' + plan.length + ' وكلاء: ' + plan.map(s => agentOf(s.agent).name).join('، ') + '.', modelLabel:MODELS[mp].full});
+  for(const s of plan){
+    const a = agentOf(s.agent);
+    const prov = providerFor(a.model);
+    typing(a.id);
+    const out = await callModel(prov, systemFor(a), 'المهمة: ' + task + '\n\nالكلام اللي حصل في الغرفة لحد دلوقتي:\n' + (transcript() || '(لسه مفيش)') + '\n\nدورك انت (' + a.role + '): ' + s.task);
+    clearTyping();
+    addMsg({kind:'agent', agent:a.id, name:a.name, role:a.role, text:out, modelLabel:MODELS[prov].full});
+  }
+  const t = agentOf('tarek');
+  typing('tarek');
+  const tp = providerFor('tarek');
+  const final = await callModel(tp, 'انت طارق، المراجع اللغوي في «غرفة الوكلاء». بتجهّز الناتج النهائي من كلام الفريق، عربي سليم وبعامية مصرية مفهومة.', 'المهمة: ' + task + '\n\nكلام الفريق:\n' + transcript() + '\n\nطلّع الناتج النهائي جاهز للاستخدام: سطر عنوان، وبعده النص الكامل منظّم. من غير أي كلام عن نفسك ولا عن العملية.');
+  clearTyping();
+  addMsg({kind:'agent', agent:'tarek', name:'طارق', role:'مراجع لغوي', text:'خلصت المراجعة. الناتج جاهز في تاب «الناتج».', modelLabel:MODELS[tp].full});
+  finishResult(task, final, 'live');
+}
+
+function finishResult(task, text, mode){
+  state.result = {task, text, mode, at: new Date().toLocaleString('ar-EG', {hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'})};
+  save(LS.result, state.result);
+  renderResult();
+  $('#resDot').classList.add('on');
+  toast('الناتج جاهز في تاب «الناتج»');
+}
+
+/* ---------- send ---------- */
+async function send(){
+  if(state.running) return;
+  const inp = $('#inp');
+  const text = (inp.value || '').trim();
+  if(!text) return;
+  if(state.mode === 'live' && !Object.values(keys()).some(Boolean)){
+    toast('مفيش مفاتيح. هيفضل تجريبي لحد ما تحط مفتاح.');
+    setMode('demo');
+  }
+  inp.value = ''; inp.style.height = 'auto';
+  state.running = true; $('#send').disabled = true;
+  addMsg({kind:'me', text});
+  try {
+    if(state.mode === 'demo') await demoRun(text);
+    else await liveRun(text);
+  } catch(e){
+    clearTyping();
+    const msg = (e && e.message) ? e.message : 'حصل خطأ. جرّب تاني.';
+    const kind = e && e.kind;
+    let action = null;
+    if(kind === 'auth' || kind === 'nokey' || kind === 'model') action = {label:'افتح الإعدادات ⚙', fn:() => { renderSettings(); setTab('settings'); }};
+    else if(kind === 'rate' || kind === 'net' || kind === 'server') action = {label:'جرّب تاني ↻', fn:() => { $('#inp').value = text; send(); }};
+    addMsg({kind:'err', text: msg, action});
+    toast(msg.slice(0, 70));
+  } finally {
+    clearTyping();
+    state.running = false; $('#send').disabled = false;
+  }
+}
+
+/* ---------- boot ---------- */
+function boot(){
+  renderChips(); renderAgents(); renderUsage(); renderSettings(); renderIdeas();
+  const savedMsgs = load(LS.msgs, []); if(Array.isArray(savedMsgs)) state.msgs = savedMsgs;
+  state.result = load(LS.result, null);
+  const savedMode = load(LS.mode, 'demo');
+  setMode(Object.values(keys()).some(Boolean) ? savedMode : 'demo');
+  paint(); renderResult();
+
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('#gear').addEventListener('click', () => { renderSettings(); setTab('settings'); });
+  $('#backFromSettings').addEventListener('click', () => setTab('room'));
+  $('#modeBtn').addEventListener('click', () => {
+    const next = state.mode === 'demo' ? 'live' : 'demo';
+    if(next === 'live' && !Object.values(keys()).some(Boolean)){ toast('حط مفتاح الأول من الإعدادات'); renderSettings(); setTab('settings'); return; }
+    setMode(next); toast(next === 'live' ? 'وضع لايف: بيتصل بالموديلات' : 'وضع تجريبي: ردود جاهزة');
+  });
+  $('#clearKeys').addEventListener('click', () => {
+    if(!confirm('تمسح كل المفاتيح من الجهاز؟')) return;
+    save(LS.keys, {gemini:'', groq:'', openrouter:''});
+    renderSettings(); renderAgents(); toast('اتمسحت المفاتيح');
+  });
+  $('#resetUsage').addEventListener('click', () => { save(LS.usage, {d:today(), gemini:0, groq:0, openrouter:0}); renderUsage(); toast('اتصفّرت العدادات'); });
+  const inp = $('#inp');
+  inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(110, inp.scrollHeight) + 'px'; });
+  inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); send(); } });
+  $('#send').addEventListener('click', send);
+  $('#ideaGo').addEventListener('click', () => {
+    const v = ($('#ideaInp').value || '').trim();
+    if(!v){ toast('اكتب الفكرة الأول'); $('#ideaInp').focus(); return; }
+    $('#ideaInp').value = '';
+    startIdea(v);
+  });
+
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+  }
+}
+document.addEventListener('DOMContentLoaded', boot);
