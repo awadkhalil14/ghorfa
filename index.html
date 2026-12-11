@@ -34,6 +34,10 @@ body{background:var(--bg);color:var(--ink);font-family:'Noto Sans Arabic',system
 main{flex:1 1 auto;min-height:0;position:relative}
 .scr{position:absolute;inset:0;display:none;flex-direction:column}
 .scr.on{display:flex}
+.spd{flex:0 0 auto;display:flex;gap:6px;align-items:center;padding:8px 12px 0;background:var(--surface)}
+.spd .sp{font:inherit;font-size:11.5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:#5C6B64;cursor:pointer}
+.spd .sp.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.spd .spn{font-size:10px;color:#8A968F;margin-inline-start:auto}
 .chips{flex:0 0 auto;background:var(--surface);border-bottom:1px solid var(--line);padding:8px 12px 9px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{display:flex;align-items:center;gap:5px;background:#F6F4EE;border:1px solid var(--line);border-radius:999px;padding:4px 8px 4px 7px;flex:0 0 auto}
@@ -153,6 +157,11 @@ nav .dotbadge.on{display:block}
 
   <main>
     <section class="scr on" id="scr-room">
+      <div class="spd" id="spd">
+        <button class="sp on" id="spdFast" type="button">سريع · ٣ وكلاء</button>
+        <button class="sp" id="spdFull" type="button">كامل · ١٠ وكلاء</button>
+        <span class="spn" id="spdNote">سريع = ٣ نداءات</span>
+      </div>
       <div class="chips" id="chips"></div>
       <div class="banner" id="demoBanner">وضع تجريبي: الردود جاهزة عشان تشوف الشكل بس. مفيش أي موديل بيتصل.</div>
       <div class="chat" id="chat"></div>
@@ -222,6 +231,6 @@ nav .dotbadge.on{display:block}
   </nav>
   <div class="toast" id="toast"></div>
 </div>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
