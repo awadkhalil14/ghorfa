@@ -2,16 +2,16 @@
 
 /* ---------- data ---------- */
 const AGENTS = [
-  {id:'amir',    name:'أمير',   role:'مدير المكتب',    desc:'يقسّم الشغل ويجمّع الناتج',            color:'#0E7C6B', model:'gemini'},
+  {id:'amir',    name:'أمير',   role:'مدير المكتب',    desc:'يقسّم الشغل ويجمّع الناتج',            color:'#0E7C6B', model:'groq'},
   {id:'rana',    name:'رنا',    role:'باحثة سوق',      desc:'بتجيب أرقام وأفكار من السوق',          color:'#B0720C', model:'gemini'},
   {id:'karim',   name:'كريم',   role:'كاتب سكريبت',    desc:'بيحوّل الفكرة لكلام وشغل جاهز',        color:'#6B4EA8', model:'groq'},
-  {id:'salma',   name:'سلمى',   role:'مسوّقة ومحتوى',  desc:'الهوك والكابشن والهاشتاجات',           color:'#B23A5E', model:'groq'},
+  {id:'salma',   name:'سلمى',   role:'مسوّقة ومحتوى',  desc:'الهوك والكابشن والهاشتاجات',           color:'#B23A5E', model:'openrouter'},
   {id:'tarek',   name:'طارق',   role:'مراجع لغوي',     desc:'بيصحّح العربي والتشكيل قبل التسليم',   color:'#2A6BB0', model:'gemini'},
   {id:'mona',    name:'منى',    role:'مبرمجة',         desc:'بتكتب الكود وتجرّبه',                  color:'#1F8A70', model:'groq'},
   {id:'youssef', name:'يوسف',   role:'وكيل تطبيقات',   desc:'بيرتّب الخطوات ويربط الأدوات',         color:'#8A6D3B', model:'qwen'},
   {id:'hala',    name:'هالة',   role:'محاسبة وتسعير',  desc:'بتحسب التكلفة والسعر والهامش',         color:'#7A4E9C', model:'gemini'},
   {id:'nour',    name:'نور',    role:'حسابات وفواتير', desc:'بتجهّز الفواتير والمتابعة',             color:'#A64B2A', model:'groq'},
-  {id:'reem',    name:'ريم',    role:'مختبر جودة',     desc:'بتختبر الناتج قبل ما يتسلّم',          color:'#3B6E8F', model:'gemini'}
+  {id:'reem',    name:'ريم',    role:'مختبر جودة',     desc:'بتختبر الناتج قبل ما يتسلّم',          color:'#3B6E8F', model:'openrouter'}
 ];
 const PROXY = 'https://ghorfa-proxy.insa14021.workers.dev';   // سيرفر المفاتيح
 const MODELS = {
@@ -23,7 +23,7 @@ const MODELS = {
   openrouter: {label:'OpenRouter',  full:'OpenRouter · Nemotron 3 Ultra',limit:50,   color:'#5A3E9A', keyUrl:'https://openrouter.ai/keys',         model:'nvidia/nemotron-3-ultra-550b-a55b:free'},
   free:       {label:'مجاني',       full:'بدون مفتاح · رد واحد كل 45 ثانية', limit:20, color:'#2A7F62', keyUrl:'',                                   model:'openai-fast'}
 };
-const LS = {keys:'ghorfa_keys_v1', models:'ghorfa_models_v1', usage:'ghorfa_usage_v1', msgs:'ghorfa_msgs_v1', result:'ghorfa_result_v1', mode:'ghorfa_mode_v1'};
+const LS = {keys:'ghorfa_keys_v1', models:'ghorfa_models_v1', usage:'ghorfa_usage_v1', msgs:'ghorfa_msgs_v1', result:'ghorfa_result_v1', mode:'ghorfa_mode_v1', speed:'ghorfa_speed_v1'};
 const DEFAULT_TASK = 'سكريبت فيديو عروض المنظفات — 30 ثانية';
 
 const state = {mode:'demo', msgs:[], result:null, running:false};
@@ -52,6 +52,13 @@ function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- errors ---------- */
+function allMsg(fails){
+  const provs = [];
+  (fails || []).forEach(f => { if(provs.indexOf(f.provider) < 0) provs.push(f.provider); });
+  if(!provs.length) return 'مفيش موديل متاح دلوقتي. حط مفتاح من الإعدادات أو جرّب بعد شوية.';
+  const parts = provs.map(p => MODELS[p].label + ' (' + (RESET[p] || 'حد غير معروف') + ')');
+  return 'كل الموديلات اللي في السلسلة وقفت: ' + parts.join(' — ') + '. جرّب تاني بعد شوية، أو حوّل على الوضع السريع.';
+}
 function AppError(kind, provider, extra){
   const p = provider ? MODELS[provider] : null;
   const label = p ? p.label : 'الموديل';
@@ -62,28 +69,61 @@ function AppError(kind, provider, extra){
     net:    'النت قطع قبل ما الرد يوصل. اتأكد من الاتصال وجرّب تاني.',
     model:  'الموديل «' + (extra || '') + '» مش موجود على ' + label + '. غيّر اسم الموديل في الإعدادات.',
     server: label + ' رد بخطأ ' + (extra || '') + '. جرّب تاني بعد شوية.',
-    empty:  label + ' رد بكلام فاضي. جرّب تاني.'
+    empty:  label + ' رد بكلام فاضي. جرّب تاني.',
+    all:    allMsg(extra)
   };
   this.kind = kind; this.message = msgs[kind] || msgs.server;
 }
 AppError.prototype = Object.create(Error.prototype);
 
 /* ---------- providers ---------- */
+const PROXY_PROVIDERS = ['gemini','groq','qwen','openai','anthropic','openrouter'];   // مفاتيحها على السيرفر
+
+/* سلسلة البدائل: بنجرّب بالترتيب لحد ما واحد يرد */
+const CHAIN = [
+  {p:'gemini',     m:'gemini-3.5-flash',                       label:'Gemini 3.5 Flash'},
+  {p:'gemini',     m:'gemini-3.8-flash',                       label:'Gemini 3.8 Flash'},
+  {p:'groq',       m:'openai/gpt-oss-120b',                    label:'Groq · GPT-OSS 120B'},
+  {p:'groq',       m:'qwen/qwen3.8-27b',                       label:'Groq · Qwen 3.8 27B'},
+  {p:'openrouter', m:'nvidia/nemotron-3-ultra-550b-a55b:free', label:'OpenRouter · Nemotron 3 Ultra'},
+  {p:'openrouter', m:'google/gemma-4-31b-it:free',             label:'OpenRouter · Gemma 4 31B'},
+  {p:'free',       m:'openai-fast',                            label:'بدون مفتاح'}
+];
+const RESET = {
+  gemini:     'حد يومي، بيتصفّر منتصف الليل بتوقيت المحيط الهادي',
+  groq:       'حد يومي، بيتصفّر منتصف الليل بتوقيت المحيط الهادي',
+  qwen:       'حد يومي، بيتصفّر منتصف الليل بتوقيت المحيط الهادي',
+  openrouter: '٥٠ طلب مجاني في اليوم، بيتصفّر منتصف الليل UTC',
+  free:       'رد واحد كل ٤٥ ثانية'
+};
 function hasAny(){
   return true;   // الوضع المجاني (بدون مفتاح) شغال دايمًا، فالموديلات متصلة
 }
-function providerFor(pref){
-  const k = keys();
-  if(k[pref]) return pref;
-  if(PROXY && pref !== 'free') return pref;
-  const alt = Object.keys(MODELS).find(p => p !== 'free' && k[p]);
-  return alt || 'free';
+function canUse(p){
+  if(p === 'free') return true;
+  if(keys()[p]) return true;
+  return !!PROXY && PROXY_PROVIDERS.indexOf(p) >= 0;
 }
-async function callModel(provider, system, user){
+function chainFor(pref, mdl){
+  const out = [], seen = {};
+  const push = (p, m, label) => {
+    if(!MODELS[p] || !canUse(p)) return;
+    const id = p + '|' + m;
+    if(seen[id]) return;
+    seen[id] = 1; out.push({p:p, m:m, label:label});
+  };
+  if(MODELS[pref]) push(pref, mdl || models()[pref] || MODELS[pref].model, MODELS[pref].full);
+  CHAIN.forEach(c => push(c.p, c.m, c.label));
+  return out;
+}
+const dead = {providers:{}, entries:{}};
+function resetDead(){ dead.providers = {}; dead.entries = {}; }
+
+/* نداء واحد لموديل واحد، من غير أي بدائل */
+async function callRaw(provider, mdl, system, user){
   if(!navigator.onLine) throw new AppError('net', provider);
   if(atLimit(provider)) throw new AppError('rate', provider);
   const k = keys()[provider];
-  const mdl = models()[provider] || MODELS[provider].model;
   const msgs = [{role:'system', content:system}, {role:'user', content:user}];
   let url = '', body = null, headers = {'content-type':'application/json'}, via = '';
 
@@ -92,7 +132,7 @@ async function callModel(provider, system, user){
     if(provider === 'gemini'){
       url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mdl) + ':generateContent?key=' + encodeURIComponent(k);
       body = {systemInstruction:{parts:[{text:system}]}, contents:[{role:'user', parts:[{text:user}]}], generationConfig:{temperature:0.8, maxOutputTokens:1200, thinkingConfig:{thinkingBudget:0}}};
-    } else if(provider === 'groq'){
+    } else if(provider === 'groq' || provider === 'qwen'){
       url = 'https://api.groq.com/openai/v1/chat/completions';
       headers['authorization'] = 'Bearer ' + k;
       body = {model:mdl, messages:msgs, temperature:0.8, max_tokens:900};
@@ -157,6 +197,32 @@ async function callModel(provider, system, user){
   renderUsage();
   return text;
 }
+function callModel(provider, system, user){
+  return callRaw(provider, models()[provider] || MODELS[provider].model, system, user);
+}
+
+/* بيلف على السلسلة كلها لحد ما موديل يرد */
+async function ask(pref, system, user){
+  const mdl = MODELS[pref] ? (models()[pref] || MODELS[pref].model) : '';
+  const chain = chainFor(pref, mdl);
+  const fails = [];
+  for(let i = 0; i < chain.length; i++){
+    const c = chain[i];
+    const id = c.p + '|' + c.m;
+    if(dead.providers[c.p] || dead.entries[id]) continue;
+    try {
+      const text = await callRaw(c.p, c.m, system, user);
+      return {text:text, provider:c.p, model:c.m, label:c.label, fell:(c.p !== pref || c.m !== mdl)};
+    } catch(e){
+      const kind = (e && e.kind) || 'server';
+      fails.push({provider:c.p, label:c.label, kind:kind});
+      if(kind === 'net') throw e;
+      if(kind === 'auth' || kind === 'nokey') dead.providers[c.p] = 1;
+      else dead.entries[id] = 1;
+    }
+  }
+  throw new AppError('all', null, fails);
+}
 
 /* ---------- prompts ---------- */
 function transcript(){
@@ -169,7 +235,8 @@ async function managerPlan(task){
   const list = AGENTS.filter(a => a.id !== 'amir').map(a => a.id + ': ' + a.role + ' — ' + a.desc).join('\n');
   const sys = 'انت أمير، مدير المكتب في «غرفة الوكلاء». مهمتك تقسّم شغل المستخدم على وكلاء متخصصين.';
   const usr = 'المهمة: ' + task + '\n\nالوكلاء المتاحين:\n' + list + '\n\nاختار من 3 لـ4 وكلاء يناسبوا المهمة، واكتب لكل واحد مهمة قصيرة في سطر. رجّع JSON بس من غير أي كلام تاني بالشكل ده:\n{"steps":[{"agent":"rana","task":"..."}]}';
-  const raw = await callModel(providerFor('gemini'), sys, usr);
+  const r = await ask(agentOf('amir').model, sys, usr);
+  const raw = r.text;
   let steps = [];
   try {
     const m = raw.match(/\{[\s\S]*\}/);
@@ -177,7 +244,7 @@ async function managerPlan(task){
     steps = (parsed.steps || []).filter(s => s && agentOf(s.agent) && s.agent !== 'amir').slice(0, 4).map(s => ({agent:s.agent, task:String(s.task || '').slice(0, 300)}));
   } catch(e){ steps = []; }
   if(!steps.length) steps = [{agent:'rana',task:'شوف السوق وأقوى زاوية'},{agent:'karim',task:'اكتب النسخة الأولى'},{agent:'salma',task:'ظبط الهوك والكابشن'},{agent:'tarek',task:'راجع العربي'}];
-  return steps;
+  return {steps:steps, res:r};
 }
 
 
@@ -257,6 +324,24 @@ function startIdea(text){
   send();
 }
 
+/* ---------- speed ---------- */
+function speed(){ return load(LS.speed, 'fast'); }
+function roomSub(){ return (speed() === 'fast' ? 'سريع · ٣ وكلاء' : 'كامل · ١٠ وكلاء') + ' · ' + (state.mode === 'live' ? 'لايف' : 'وضع تجريبي'); }
+function renderSpeed(){
+  const s = speed(), f = $('#spdFast'), u = $('#spdFull');
+  if(f && u){
+    f.classList.toggle('on', s === 'fast');
+    u.classList.toggle('on', s === 'full');
+  }
+  const n = $('#spdNote');
+  if(n) n.textContent = s === 'fast' ? 'سريع = ٣ نداءات' : 'كامل = ١١ نداء';
+}
+function setSpeed(v){
+  save(LS.speed, v); renderSpeed();
+  if($('#scr-room').classList.contains('on')) $('#sub').textContent = roomSub();
+  toast(v === 'fast' ? 'سريع: المدير + الكاتب + المراجع' : 'كامل: كل الوكلاء العشرة');
+}
+
 /* ---------- ui ---------- */
 function setTab(name){
   hideToast();
@@ -265,7 +350,7 @@ function setTab(name){
   $(map[name]).classList.add('on');
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   if(name === 'result') $('#resDot').classList.remove('on');
-  const subs = {room:'10 وكلاء · ' + (state.mode === 'live' ? 'لايف' : 'وضع تجريبي'), ideas:'اختار فكرة أو اكتب فكرتك', agents:'الأدوار وحدود الطبقة المجانية', result: state.result ? 'آخر ناتج جاهز' : 'لسه مفيش ناتج', settings:'المفاتيح والموديلات'};
+  const subs = {room:roomSub(), ideas:'اختار فكرة أو اكتب فكرتك', agents:'الأدوار وحدود الطبقة المجانية', result: state.result ? 'آخر ناتج جاهز' : 'لسه مفيش ناتج', settings:'المفاتيح والموديلات'};
   $('#sub').textContent = subs[name] || '';
   if(name === 'agents'){ renderAgents(); renderUsage(); }
   if(name === 'ideas') renderIdeas();
@@ -277,7 +362,8 @@ function setMode(m){
   btn.classList.toggle('live', m === 'live');
   $('#modeTxt').textContent = m === 'live' ? 'لايف' : 'تجريبي';
   $('#demoBanner').style.display = m === 'live' ? 'none' : 'block';
-  if($('#scr-room').classList.contains('on')) $('#sub').textContent = '10 وكلاء · ' + (m === 'live' ? 'لايف' : 'وضع تجريبي');
+  if($('#scr-room').classList.contains('on')) $('#sub').textContent = roomSub();
+  renderSpeed();
 }
 function renderChips(){
   const w = $('#chips'); w.innerHTML = '';
@@ -507,26 +593,49 @@ async function roomOnce(task){
 }
 
 /* ---------- live run ---------- */
-async function liveRun(task){
-  if(providerFor('gemini') === 'free' && !keys().gemini) return roomOnce(task);
+function labelOf(r){ return r.label + (r.fell ? ' · بديل' : ''); }
+
+/* سريع: المدير + الكاتب + المراجع = ٣ نداءات */
+async function fastRun(task){
+  const mgr = agentOf('amir'), wr = agentOf('karim'), rv = agentOf('tarek');
+
+  typing(mgr.id);
+  const p1 = await ask(mgr.model, 'انت أمير، مدير المكتب في «غرفة الوكلاء». بتفهم المهمة وبتحدد أهم حاجة لازم تطلع فيها. بتتكلم بالعامية المصرية، كلامك قصير ومباشر.', 'المهمة: ' + task + '\n\nاكتب في ٢ لـ٣ سطور: فهمك للمهمة، وأهم نقطة لازم الناتج يغطيها. من غير مقدمات.');
+  clearTyping();
+  addMsg({kind:'agent', agent:mgr.id, name:mgr.name, role:mgr.role, text:p1.text, modelLabel:labelOf(p1)});
+
+  typing(wr.id);
+  const p2 = await ask(wr.model, systemFor(wr), 'المهمة: ' + task + '\n\nكلام المدير:\n' + p1.text + '\n\nدورك انت (' + wr.role + '): اكتب الناتج كامل وجاهز للاستخدام.');
+  clearTyping();
+  addMsg({kind:'agent', agent:wr.id, name:wr.name, role:wr.role, text:p2.text, modelLabel:labelOf(p2)});
+
+  typing(rv.id);
+  const p3 = await ask(rv.model, 'انت طارق، المراجع اللغوي في «غرفة الوكلاء». بتجهّز الناتج النهائي عربي سليم وبعامية مصرية مفهومة.', 'المهمة: ' + task + '\n\nالنص:\n' + p2.text + '\n\nراجع وظبط وطلّع الناتج النهائي جاهز للاستخدام: سطر عنوان وبعده النص الكامل منظّم. من غير أي كلام عن نفسك.');
+  clearTyping();
+  addMsg({kind:'agent', agent:rv.id, name:rv.name, role:rv.role, text:'خلصت المراجعة. الناتج جاهز في تاب «الناتج».', modelLabel:labelOf(p3)});
+  finishResult(task, p3.text, 'live');
+}
+
+/* كامل: المدير يخطّط + التسعة الباقيين كلهم + المراجعة = ١١ نداء */
+async function fullRun(task){
   const plan = await managerPlan(task);
-  const mp = providerFor('gemini');
-  addMsg({kind:'agent', agent:'amir', name:'أمير', role:'مدير المكتب', text:'قسّمت المهمة على ' + plan.length + ' وكلاء: ' + plan.map(s => agentOf(s.agent).name).join('، ') + '.', modelLabel:MODELS[mp].full});
-  for(const s of plan){
-    const a = agentOf(s.agent);
-    const prov = providerFor(a.model);
+  const steps = plan.steps, byAgent = {};
+  steps.forEach(s => { byAgent[s.agent] = s.task; });
+  addMsg({kind:'agent', agent:'amir', name:'أمير', role:'مدير المكتب', text:'قسّمت المهمة: ' + steps.map(s => agentOf(s.agent).name).join('، ') + '، وبعدهم باقي الفريق والمراجعة النهائية.', modelLabel:labelOf(plan.res)});
+  const order = AGENTS.filter(a => a.id !== 'amir');
+  for(const a of order){
     typing(a.id);
-    const out = await callModel(prov, systemFor(a), 'المهمة: ' + task + '\n\nالكلام اللي حصل في الغرفة لحد دلوقتي:\n' + (transcript() || '(لسه مفيش)') + '\n\nدورك انت (' + a.role + '): ' + s.task);
+    const focus = byAgent[a.id] || ('قول رأيك في المهمة من زاوية ' + a.role);
+    const out = await ask(a.model, systemFor(a), 'المهمة: ' + task + '\n\nالكلام اللي حصل في الغرفة لحد دلوقتي:\n' + (transcript() || '(لسه مفيش)') + '\n\nدورك انت (' + a.role + '): ' + focus);
     clearTyping();
-    addMsg({kind:'agent', agent:a.id, name:a.name, role:a.role, text:out, modelLabel:MODELS[prov].full});
+    addMsg({kind:'agent', agent:a.id, name:a.name, role:a.role, text:out.text, modelLabel:labelOf(out)});
   }
   const t = agentOf('tarek');
   typing('tarek');
-  const tp = providerFor(agentOf('tarek').model);
-  const final = await callModel(tp, 'انت طارق، المراجع اللغوي في «غرفة الوكلاء». بتجهّز الناتج النهائي من كلام الفريق، عربي سليم وبعامية مصرية مفهومة.', 'المهمة: ' + task + '\n\nكلام الفريق:\n' + transcript() + '\n\nطلّع الناتج النهائي جاهز للاستخدام: سطر عنوان، وبعده النص الكامل منظّم. من غير أي كلام عن نفسك ولا عن العملية.');
+  const final = await ask(t.model, 'انت طارق، المراجع اللغوي في «غرفة الوكلاء». بتجهّز الناتج النهائي من كلام الفريق، عربي سليم وبعامية مصرية مفهومة.', 'المهمة: ' + task + '\n\nكلام الفريق:\n' + transcript() + '\n\nطلّع الناتج النهائي جاهز للاستخدام: سطر عنوان، وبعده النص الكامل منظّم. من غير أي كلام عن نفسك ولا عن العملية.');
   clearTyping();
-  addMsg({kind:'agent', agent:'tarek', name:'طارق', role:'مراجع لغوي', text:'خلصت المراجعة. الناتج جاهز في تاب «الناتج».', modelLabel:MODELS[tp].full});
-  finishResult(task, final, 'live');
+  addMsg({kind:'agent', agent:'tarek', name:'طارق', role:'مراجع لغوي', text:'خلصت المراجعة. الناتج جاهز في تاب «الناتج».', modelLabel:labelOf(final)});
+  finishResult(task, final.text, 'live');
 }
 
 function finishResult(task, text, mode){
@@ -551,15 +660,17 @@ async function send(){
   state.running = true; $('#send').disabled = true;
   addMsg({kind:'me', text});
   try {
+    resetDead();
     if(state.mode === 'demo') await demoRun(text);
-    else await liveRun(text);
+    else if(speed() === 'fast') await fastRun(text);
+    else await fullRun(text);
   } catch(e){
     clearTyping();
     const msg = (e && e.message) ? e.message : 'حصل خطأ. جرّب تاني.';
     const kind = e && e.kind;
     let action = null;
     if(kind === 'auth' || kind === 'nokey' || kind === 'model') action = {label:'افتح الإعدادات ⚙', fn:() => { renderSettings(); setTab('settings'); }};
-    else if(kind === 'rate' || kind === 'net' || kind === 'server') action = {label:'جرّب تاني ↻', fn:() => { $('#inp').value = text; send(); }};
+    else if(kind === 'rate' || kind === 'net' || kind === 'server' || kind === 'all') action = {label:'جرّب تاني ↻', fn:() => { $('#inp').value = text; send(); }};
     addMsg({kind:'err', text: msg, action});
     toast(msg.slice(0, 70));
   } finally {
@@ -570,7 +681,7 @@ async function send(){
 
 /* ---------- boot ---------- */
 function boot(){
-  renderChips(); renderAgents(); renderUsage(); renderSettings(); renderIdeas();
+  renderChips(); renderAgents(); renderUsage(); renderSettings(); renderIdeas(); renderSpeed();
   const savedMsgs = load(LS.msgs, []); if(Array.isArray(savedMsgs)) state.msgs = savedMsgs;
   state.result = load(LS.result, null);
   const savedMode = load(LS.mode, 'demo');
@@ -585,6 +696,9 @@ function boot(){
     if(next === 'live' && !hasAny()){ toast('حط مفتاح الأول من الإعدادات'); renderSettings(); setTab('settings'); return; }
     setMode(next); toast(next === 'live' ? 'وضع لايف: بيتصل بالموديلات' : 'وضع تجريبي: ردود جاهزة');
   });
+  const spf = $('#spdFast'), spu = $('#spdFull');
+  if(spf) spf.addEventListener('click', () => setSpeed('fast'));
+  if(spu) spu.addEventListener('click', () => setSpeed('full'));
   $('#clearKeys').addEventListener('click', () => {
     if(!confirm('تمسح كل المفاتيح من الجهاز؟')) return;
     save(LS.keys, {gemini:'', groq:'', openrouter:''});
