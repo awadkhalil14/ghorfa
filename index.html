@@ -47,17 +47,17 @@ main{flex:1 1 auto;min-height:0;position:relative}
 .cnt b{display:block;font-size:14px;color:var(--brand);line-height:1.2}
 .cnt span{font-size:9px;color:var(--muted);font-weight:700}
 .ostage{position:relative;flex:1 1 auto;min-height:0;overflow:auto;padding:0;background:radial-gradient(circle at 50% 8%,#EAF2EE,#F6F4EE 62%)}
-.ofloor{position:absolute;left:50%;top:50%;width:250px;height:250px;margin:-125px 0 0 -125px;border-radius:16px;
+.ofloor{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:18px;z-index:0;
   background:repeating-linear-gradient(0deg,rgba(14,124,107,.07) 0 1px,transparent 1px 26px),repeating-linear-gradient(90deg,rgba(14,124,107,.07) 0 1px,transparent 1px 26px),#F1EFE6;
   border:1px solid #DFDACB;transform:rotate(45deg) scaleY(.56);box-shadow:0 14px 26px rgba(20,40,35,.10)}
-.deptbox{position:absolute;border-radius:14px;background:rgba(14,124,107,.045);border:1px dashed rgba(14,124,107,.20);pointer-events:none}
+.deptbox{position:absolute;z-index:1;border-radius:14px;background:rgba(14,124,107,.045);border:1px dashed rgba(14,124,107,.20);pointer-events:none}
 .dname{position:absolute;top:-9px;right:8px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:8.5px;color:var(--muted);font-weight:700;white-space:nowrap}
 .desk,.oroom{position:absolute;transform:translate(-50%,-50%);background:none;border:0;padding:0;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;z-index:2}
 .desk:active .dtile{transform:rotate(45deg) scaleY(.55) scale(.94)}
 .dtile{position:absolute;left:50%;top:4px;width:42px;height:42px;margin-left:-21px;border:1px solid;border-radius:8px;transform:rotate(45deg) scaleY(.55);box-shadow:0 5px 9px rgba(20,40,35,.10)}
 .dav{position:relative;width:24px;height:24px;border-radius:50%;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:-6px;box-shadow:0 2px 5px rgba(20,40,35,.18)}
-.dnm{position:relative;font-size:9.5px;font-weight:700;color:var(--ink);background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:6px;padding:0 5px;white-space:nowrap;line-height:1.45}
-.drl{position:relative;font-size:8px;color:var(--muted);white-space:nowrap}
+.dnm{position:relative;font-size:10.5px;font-weight:700;color:var(--ink);background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:6px;padding:0 5px;white-space:nowrap;line-height:1.45}
+.drl{position:relative;font-size:8.5px;color:var(--muted);white-space:nowrap}
 .oroom{z-index:2}
 .rtile{position:absolute;left:50%;top:2px;width:74px;height:46px;margin-left:-37px;border-radius:10px;background:#E3F0EB;border:1px solid #AFD2C6;transform:rotate(45deg) scaleY(.55);box-shadow:0 6px 10px rgba(20,40,35,.12)}
 .rnm{position:relative;font-size:9px;font-weight:700;color:var(--brand);background:#fff;border:1px solid #AFD2C6;border-radius:6px;padding:0 6px;margin-top:14px}
