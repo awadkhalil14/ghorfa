@@ -38,6 +38,48 @@ main{flex:1 1 auto;min-height:0;position:relative}
 .spd .sp{font:inherit;font-size:11.5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:#5C6B64;cursor:pointer}
 .spd .sp.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
 .spd .spn{font-size:10px;color:#8A968F;margin-inline-start:auto}
+.obar{flex:0 0 auto;background:var(--surface);border-bottom:1px solid var(--line);padding:8px 12px 9px;display:flex;flex-direction:column;gap:7px}
+.viewsw{display:flex;gap:6px}
+.vs{flex:1;font-family:inherit;font-size:11.5px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:#5C6B64;cursor:pointer}
+.vs.on{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:700}
+.cnts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.cnt{background:#F6F4EE;border:1px solid var(--line);border-radius:11px;padding:5px 3px;text-align:center}
+.cnt b{display:block;font-size:14px;color:var(--brand);line-height:1.2}
+.cnt span{font-size:9px;color:var(--muted);font-weight:700}
+.ostage{position:relative;flex:1 1 auto;min-height:0;overflow:auto;padding:0;background:radial-gradient(circle at 50% 8%,#EAF2EE,#F6F4EE 62%)}
+.ofloor{position:absolute;left:50%;top:50%;width:250px;height:250px;margin:-125px 0 0 -125px;border-radius:16px;
+  background:repeating-linear-gradient(0deg,rgba(14,124,107,.07) 0 1px,transparent 1px 26px),repeating-linear-gradient(90deg,rgba(14,124,107,.07) 0 1px,transparent 1px 26px),#F1EFE6;
+  border:1px solid #DFDACB;transform:rotate(45deg) scaleY(.56);box-shadow:0 14px 26px rgba(20,40,35,.10)}
+.deptbox{position:absolute;border-radius:14px;background:rgba(14,124,107,.045);border:1px dashed rgba(14,124,107,.20);pointer-events:none}
+.dname{position:absolute;top:-9px;right:8px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:8.5px;color:var(--muted);font-weight:700;white-space:nowrap}
+.desk,.oroom{position:absolute;transform:translate(-50%,-50%);background:none;border:0;padding:0;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;z-index:2}
+.desk:active .dtile{transform:rotate(45deg) scaleY(.55) scale(.94)}
+.dtile{position:absolute;left:50%;top:4px;width:42px;height:42px;margin-left:-21px;border:1px solid;border-radius:8px;transform:rotate(45deg) scaleY(.55);box-shadow:0 5px 9px rgba(20,40,35,.10)}
+.dav{position:relative;width:24px;height:24px;border-radius:50%;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:-6px;box-shadow:0 2px 5px rgba(20,40,35,.18)}
+.dnm{position:relative;font-size:9.5px;font-weight:700;color:var(--ink);background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:6px;padding:0 5px;white-space:nowrap;line-height:1.45}
+.drl{position:relative;font-size:8px;color:var(--muted);white-space:nowrap}
+.oroom{z-index:2}
+.rtile{position:absolute;left:50%;top:2px;width:74px;height:46px;margin-left:-37px;border-radius:10px;background:#E3F0EB;border:1px solid #AFD2C6;transform:rotate(45deg) scaleY(.55);box-shadow:0 6px 10px rgba(20,40,35,.12)}
+.rnm{position:relative;font-size:9px;font-weight:700;color:var(--brand);background:#fff;border:1px solid #AFD2C6;border-radius:6px;padding:0 6px;margin-top:14px}
+.obar2{flex:0 0 auto;background:var(--surface);padding:7px 12px 0;display:flex;gap:6px}
+.sheet{position:fixed;inset:0;background:rgba(18,30,26,.42);display:none;align-items:flex-end;justify-content:center;z-index:20;padding:0}
+.sheet.on{display:flex}
+.shcard{background:var(--surface);width:100%;max-width:520px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:12px 13px calc(14px + env(safe-area-inset-bottom))}
+.shh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.shh b{font-size:14px}
+.shx{background:#F2EFE7;border:1px solid var(--line);border-radius:9px;width:28px;height:28px;font-size:13px;color:#5C6B64;cursor:pointer;font-family:inherit}
+.shcard label{display:block;font-size:10.5px;color:var(--muted);font-weight:700;margin:7px 0 3px}
+.shcard input,.shcard textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:#FAF8F3;padding:8px 10px;font-family:inherit;font-size:12.5px;color:var(--ink);outline:none}
+.shcard textarea{min-height:62px;resize:none;line-height:1.55}
+.plabel{display:flex;align-items:center;justify-content:space-between;margin:10px 0 4px;font-size:10.5px;color:var(--muted);font-weight:700}
+.plabel button{font-family:inherit;font-size:10px;font-weight:700;color:var(--brand);background:var(--brand-soft);border:0;border-radius:8px;padding:4px 9px;cursor:pointer}
+.plist{display:flex;flex-direction:column;gap:5px;max-height:190px;overflow:auto}
+.pitem{display:flex;align-items:center;gap:8px;background:#F6F4EE;border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:11.5px}
+.pitem input{width:16px;height:16px;accent-color:var(--brand);margin:0}
+.pitem .pd{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+.pitem .pn{font-weight:700}
+.pitem .pr{color:var(--muted);font-size:10px}
+.meetfab{position:absolute;bottom:12px;left:12px;z-index:6;background:var(--brand);color:#fff;border:0;border-radius:999px;padding:9px 14px;font-family:inherit;font-size:11.5px;font-weight:700;box-shadow:0 6px 14px rgba(14,124,107,.28);cursor:pointer}
 .chips{flex:0 0 auto;background:var(--surface);border-bottom:1px solid var(--line);padding:8px 12px 9px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{display:flex;align-items:center;gap:5px;background:#F6F4EE;border:1px solid var(--line);border-radius:999px;padding:4px 8px 4px 7px;flex:0 0 auto}
@@ -156,7 +198,25 @@ nav .dotbadge.on{display:block}
   </div>
 
   <main>
-    <section class="scr on" id="scr-room">
+    <section class="scr on" id="scr-office">
+      <div class="obar">
+        <div class="viewsw" id="viewsw">
+          <button class="vs on" data-view="office" type="button">المكتب</button>
+          <button class="vs" data-view="chat" type="button">الشات</button>
+        </div>
+        <div class="cnts" id="cnts"></div>
+      </div>
+      <div class="ostage" id="ostage"><div class="ofloor" id="ofloor"></div></div>
+      <button class="meetfab" id="meetFab" type="button">+ اجتماع جديد</button>
+    </section>
+
+    <section class="scr" id="scr-room">
+      <div class="obar2">
+        <div class="viewsw" id="viewsw2">
+          <button class="vs" data-view="office" type="button">المكتب</button>
+          <button class="vs on" data-view="chat" type="button">الشات</button>
+        </div>
+      </div>
       <div class="spd" id="spd">
         <button class="sp on" id="spdFast" type="button">سريع · ٣ وكلاء</button>
         <button class="sp" id="spdFull" type="button">كامل · ١٠ وكلاء</button>
@@ -223,8 +283,32 @@ nav .dotbadge.on{display:block}
     </section>
   </main>
 
+  <div class="sheet" id="meetSheet">
+    <div class="shcard">
+      <div class="shh"><b>اجتماع جديد</b><button class="shx" id="meetClose" type="button">✕</button></div>
+      <label>الموضوع</label><input id="mTopic" placeholder="مثال: خطة عروض رمضان" />
+      <label>العميل</label><input id="mClient" placeholder="اسم العميل أو النشاط" />
+      <label>البريف</label><textarea id="mBrief" placeholder="إيه اللي عايزين نوصله ومين الجمهور"></textarea>
+      <label>الهدف</label><input id="mGoal" placeholder="مثال: بوست جاهز للنشر" />
+      <div class="plabel"><span>المشاركين</span><button id="mAll" type="button">اختار الكل</button></div>
+      <div class="plist" id="mList"></div>
+      <button class="btn p" id="mStart" type="button" style="width:100%;margin-top:11px">ابدأ الاجتماع</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="acSheet">
+    <div class="shcard">
+      <div class="shh"><b id="acName">وكيل</b><button class="shx" id="acClose" type="button">✕</button></div>
+      <div class="shcard" style="padding:0;border-radius:0">
+        <div style="font-size:11.5px;color:#5C6B64;line-height:1.8;white-space:pre-line" id="acMeta"></div>
+      </div>
+      <button class="btn p" id="acGo" type="button" style="width:100%;margin-top:10px">اكتب له في الشات</button>
+    </div>
+  </div>
+
   <nav>
-    <button data-tab="room" class="on" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15a2 2 0 0 1-2 2H8l-4 3V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></svg>الغرفة</button>
+    <button data-tab="office" class="on" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V8l7-4 7 4v13"/><path d="M9 21v-6h6v6"/></svg>المكتب</button>
+    <button data-tab="room" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15a2 2 0 0 1-2 2H8l-4 3V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></svg>الغرفة</button>
     <button data-tab="agents" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3 2.5-4.8 5.5-4.8s5.5 1.8 5.5 4.8"/><path d="M16.5 5.6a3 3 0 0 1 0 5.6"/><path d="M18.5 19.5c0-2.1-.7-3.6-1.8-4.4"/></svg>الوكلاء</button>
     <button data-tab="ideas" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .8 1.6v.5h5.4v-.5c0-.6.3-1.2.8-1.6A6 6 0 0 0 12 3z"/></svg>أفكار</button>
     <button data-tab="result" type="button"><span class="dotbadge" id="resDot"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12.5h6"/><path d="M9.5 16.5h4"/></svg>الناتج</button>
