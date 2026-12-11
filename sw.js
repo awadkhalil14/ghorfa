@@ -1,6 +1,6 @@
 /* غرفة الوكلاء — service worker
    الشبكة الأول دايمًا، والكاش للطوارئ بس. عشان أول تحميل بعد أي نشر يجيب النسخة الجديدة. */
-const CACHE = 'ghorfa-v14';
+const CACHE = 'ghorfa-v15';
 const ASSETS = ['./', './index.html', './app-v11.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
