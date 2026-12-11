@@ -55,7 +55,7 @@ export default {
         const text = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts ? d.candidates[0].content.parts.map(p => p.text || '').join('') : '';
         return json({text, raw_error: r.ok ? undefined : d}, r.status, h);
       }
-      const cfg = provider === 'groq'
+      const cfg = (provider === 'groq' || provider === 'qwen')
         ? {url: 'https://api.groq.com/openai/v1/chat/completions', key: env.GROQ_KEY}
         : provider === 'openrouter'
         ? {url: 'https://openrouter.ai/api/v1/chat/completions', key: env.OPENROUTER_KEY}
