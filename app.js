@@ -509,7 +509,7 @@ async function liveRun(task){
   }
   const t = agentOf('tarek');
   typing('tarek');
-  const tp = providerFor('tarek');
+  const tp = providerFor(agentOf('tarek').model);
   const final = await callModel(tp, 'انت طارق، المراجع اللغوي في «غرفة الوكلاء». بتجهّز الناتج النهائي من كلام الفريق، عربي سليم وبعامية مصرية مفهومة.', 'المهمة: ' + task + '\n\nكلام الفريق:\n' + transcript() + '\n\nطلّع الناتج النهائي جاهز للاستخدام: سطر عنوان، وبعده النص الكامل منظّم. من غير أي كلام عن نفسك ولا عن العملية.');
   clearTyping();
   addMsg({kind:'agent', agent:'tarek', name:'طارق', role:'مراجع لغوي', text:'خلصت المراجعة. الناتج جاهز في تاب «الناتج».', modelLabel:MODELS[tp].full});
