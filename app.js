@@ -13,7 +13,7 @@ const AGENTS = [
   {id:'nour',    name:'نور',    role:'حسابات وفواتير', desc:'بتجهّز الفواتير والمتابعة',             color:'#A64B2A', model:'groq'},
   {id:'reem',    name:'ريم',    role:'مختبر جودة',     desc:'بتختبر الناتج قبل ما يتسلّم',          color:'#3B6E8F', model:'gemini'}
 ];
-const PROXY = '';   // سيرفر المفاتيح — بيتحدد بعد النشر
+const PROXY = 'https://ghorfa-proxy.insa14021.workers.dev';   // سيرفر المفاتيح
 const MODELS = {
   gemini:     {label:'Gemini',      full:'Gemini 3.5 Flash',            limit:250,  color:'#245C9B', keyUrl:'https://aistudio.google.com/apikey', model:'gemini-3.5-flash'},
   groq:       {label:'Groq',        full:'Groq · GPT-OSS 120B',         limit:1000, color:'#9A5A08', keyUrl:'https://console.groq.com/keys',      model:'openai/gpt-oss-120b'},
