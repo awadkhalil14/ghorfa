@@ -18,6 +18,8 @@ const MODELS = {
   gemini:     {label:'Gemini',      full:'Gemini 3.5 Flash',            limit:250,  color:'#245C9B', keyUrl:'https://aistudio.google.com/apikey', model:'gemini-3.5-flash'},
   groq:       {label:'Groq',        full:'Groq · GPT-OSS 120B',         limit:1000, color:'#9A5A08', keyUrl:'https://console.groq.com/keys',      model:'openai/gpt-oss-120b'},
   qwen:       {label:'Qwen',        full:'Qwen 3.8 27B · Groq',          limit:1000, color:'#7A3E9A', keyUrl:'https://console.groq.com/keys',      model:'qwen/qwen3.8-27b'},
+  openai:     {label:'OpenAI',      full:'OpenAI · ChatGPT (مدفوع)',     limit:1000, color:'#0F8A6A', keyUrl:'https://platform.openai.com/api-keys',      model:'gpt-5-mini'},
+  anthropic:  {label:'Anthropic',   full:'Anthropic · Claude (مدفوع)',   limit:1000, color:'#B0563A', keyUrl:'https://console.anthropic.com/settings/keys', model:'claude-sonnet-5-5'},
   openrouter: {label:'OpenRouter',  full:'OpenRouter · Nemotron 3 Ultra',limit:50,   color:'#5A3E9A', keyUrl:'https://openrouter.ai/keys',         model:'nvidia/nemotron-3-ultra-550b-a55b:free'},
   free:       {label:'مجاني',       full:'بدون مفتاح · رد واحد كل 45 ثانية', limit:20, color:'#2A7F62', keyUrl:'',                                   model:'openai-fast'}
 };
@@ -103,7 +105,12 @@ async function callModel(provider, system, user){
     }
   }
   if(!url){
-    if(PROXY && provider !== 'free'){
+    if(provider === 'openai' || provider === 'anthropic'){
+      if(!PROXY) throw new AppError('nokey', provider);
+      via = 'proxy';
+      url = PROXY + '/chat';
+      body = {provider:provider, model:mdl, messages:msgs, max_tokens:900, key:k || ''};
+    } else if(PROXY && provider !== 'free'){
       via = 'proxy';
       url = PROXY + '/chat';
       body = {provider:provider, model:mdl, messages:msgs, max_tokens:900};
@@ -356,6 +363,11 @@ function renderSettings(){
     b.appendChild(f1); b.appendChild(f2); b.appendChild(link);
     w.appendChild(b);
   });
+  const mn = el('div','pblock');
+  mn.appendChild(el('div','pn','Manus'));
+  const mnt = el('div'); mnt.style.cssText = 'font-size:11px;color:#5C6B63;line-height:1.7;margin-top:4px';
+  mnt.textContent = 'Manus مفيهوش API عام، فمينفعش يتربط بالغرفة دلوقتي. لو نزلوا API هنضيفه.';
+  mn.appendChild(mnt); w.appendChild(mn);
 }
 function bubble(m){
   if(m.kind === 'sys'){ const d = el('div','msg sys'); d.appendChild(el('div','bub', m.text)); return d; }
