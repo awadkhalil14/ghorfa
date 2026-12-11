@@ -13,6 +13,15 @@ const AGENTS = [
   {id:'nour',    name:'نور',    role:'حسابات وفواتير', desc:'بتجهّز الفواتير والمتابعة',             color:'#A64B2A', model:'groq'},
   {id:'reem',    name:'ريم',    role:'مختبر جودة',     desc:'بتختبر الناتج قبل ما يتسلّم',          color:'#3B6E8F', model:'openrouter'}
 ];
+const DEPTS = [
+  {id:'mgmt',    name:'الإدارة',           ids:['amir']},
+  {id:'content', name:'المحتوى والتسويق',  ids:['rana','karim','salma']},
+  {id:'tech',    name:'التقنية والحسابات', ids:['mona','youssef','hala','nour']},
+  {id:'quality', name:'الجودة والمراجعة',  ids:['tarek','reem']}
+];
+const GRID = {amir:[1,1], rana:[0,0], karim:[1,0], salma:[2,0], mona:[3,0], youssef:[0,1], hala:[2,1], nour:[3,1], tarek:[0,2], reem:[1,2]};
+const ROOMGRID = [2.5, 2.15];
+
 const PROXY = 'https://ghorfa-proxy.insa14021.workers.dev';   // سيرفر المفاتيح
 const MODELS = {
   gemini:     {label:'Gemini',      full:'Gemini 3.5 Flash',            limit:250,  color:'#245C9B', keyUrl:'https://aistudio.google.com/apikey', model:'gemini-3.5-flash'},
@@ -23,7 +32,7 @@ const MODELS = {
   openrouter: {label:'OpenRouter',  full:'OpenRouter · Nemotron 3 Ultra',limit:50,   color:'#5A3E9A', keyUrl:'https://openrouter.ai/keys',         model:'nvidia/nemotron-3-ultra-550b-a55b:free'},
   free:       {label:'مجاني',       full:'بدون مفتاح · رد واحد كل 45 ثانية', limit:20, color:'#2A7F62', keyUrl:'',                                   model:'openai-fast'}
 };
-const LS = {keys:'ghorfa_keys_v1', models:'ghorfa_models_v1', usage:'ghorfa_usage_v1', msgs:'ghorfa_msgs_v1', result:'ghorfa_result_v1', mode:'ghorfa_mode_v1', speed:'ghorfa_speed_v1'};
+const LS = {keys:'ghorfa_keys_v1', models:'ghorfa_models_v1', usage:'ghorfa_usage_v1', msgs:'ghorfa_msgs_v1', result:'ghorfa_result_v1', mode:'ghorfa_mode_v1', speed:'ghorfa_speed_v1', stat:'ghorfa_stat_v1', view:'ghorfa_view_v1'};
 const DEFAULT_TASK = 'سكريبت فيديو عروض المنظفات — 30 ثانية';
 
 const state = {mode:'demo', msgs:[], result:null, running:false};
@@ -342,16 +351,157 @@ function setSpeed(v){
   toast(v === 'fast' ? 'سريع: المدير + الكاتب + المراجع' : 'كامل: كل الوكلاء العشرة');
 }
 
+/* ---------- المكتب ---------- */
+function stat(){ return load(LS.stat, {tasks:0, done:0}); }
+function bumpStat(k){ const s = stat(); s[k] = (s[k]||0) + 1; save(LS.stat, s); renderCnts(); }
+function renderCnts(){
+  const w = $('#cnts'); if(!w) return;
+  const s = stat();
+  const items = [{n:s.tasks||0, t:'مهام'}, {n:s.done||0, t:'خلصت'}, {n:state.running?1:0, t:'شغال'}, {n:AGENTS.length, t:'وكلاء'}];
+  w.innerHTML = '';
+  items.forEach(i => {
+    const d = el('div','cnt');
+    d.appendChild(el('b', null, String(i.n)));
+    d.appendChild(el('span', null, i.t));
+    w.appendChild(d);
+  });
+}
+function officeLayout(w, h){
+  const zones = {mgmt:[0.50,0.10], content:[0.22,0.38], tech:[0.78,0.38], quality:[0.24,0.74], room:[0.74,0.80]};
+  const pts = {}, boxes = [];
+  DEPTS.forEach(d => {
+    const z = zones[d.id] || [0.5,0.5];
+    const cx = z[0]*w, cy = z[1]*h;
+    const n = d.ids.length, cols = n >= 3 ? 2 : 1;
+    const dx = Math.min(84, Math.max(64, w*0.20)), dy = 58;
+    const rows = Math.ceil(n/cols);
+    const ps = [];
+    d.ids.forEach((id, i) => {
+      const r = Math.floor(i/cols), c = i % cols;
+      const x = cx + (c - (cols-1)/2)*dx + (r % 2 ? 12 : 0);
+      const y = cy + (r - (rows-1)/2)*dy;
+      pts[id] = {x:x, y:y}; ps.push(pts[id]);
+    });
+    if(ps.length){
+      const xs = ps.map(p=>p.x), ys = ps.map(p=>p.y);
+      boxes.push({name:d.name,
+        x1:Math.max(2, Math.min.apply(null,xs)-44), x2:Math.min(w-2, Math.max.apply(null,xs)+44),
+        y1:Math.max(14, Math.min.apply(null,ys)-30), y2:Math.min(h-6, Math.max.apply(null,ys)+38)});
+    }
+  });
+  pts.__room = {x:zones.room[0]*w, y:zones.room[1]*h};
+  return {pts:pts, boxes:boxes};
+}
+function renderOffice(){
+  const stage = $('#ostage'); if(!stage) return;
+  const w = stage.clientWidth || 360, h = stage.clientHeight || 420;
+  stage.querySelectorAll('.desk,.oroom,.deptbox').forEach(n => n.remove());
+  const L = officeLayout(w, h), pts = L.pts;
+  L.boxes.forEach(bx => {
+    const b = el('div','deptbox');
+    b.style.left = bx.x1+'px'; b.style.top = bx.y1+'px';
+    b.style.width = (bx.x2-bx.x1)+'px'; b.style.height = (bx.y2-bx.y1)+'px';
+    b.appendChild(el('span','dname', bx.name));
+    stage.appendChild(b);
+  });
+  const rp = pts.__room;
+  const room = el('button','oroom'); room.type = 'button';
+  room.style.left = rp.x+'px'; room.style.top = rp.y+'px';
+  room.appendChild(el('span','rtile'));
+  room.appendChild(el('span','rnm','قاعة الاجتماعات'));
+  room.addEventListener('click', openMeeting);
+  stage.appendChild(room);
+  AGENTS.forEach(a => {
+    const pt = pts[a.id]; if(!pt) return;
+    const b = el('button','desk'); b.type = 'button';
+    b.style.left = pt.x+'px'; b.style.top = pt.y+'px';
+    const tile = el('span','dtile');
+    tile.style.background = a.color + '1F'; tile.style.borderColor = a.color + '66';
+    b.appendChild(tile);
+    const av = el('span','dav', a.name.slice(0,1)); av.style.background = a.color;
+    b.appendChild(av);
+    b.appendChild(el('span','dnm', a.name));
+    b.appendChild(el('span','drl', a.role));
+    b.addEventListener('click', () => openAgentCard(a.id));
+    stage.appendChild(b);
+  });
+}
+function openAgentCard(id){
+  const a = agentOf(id); if(!a) return;
+  const k = keys(), p = a.model;
+  $('#acName').textContent = a.name + ' — ' + a.role;
+  $('#acMeta').textContent = a.desc + '\n' + 'الموديل: ' + MODELS[p].full + '\n' + 'المفتاح: ' + (k[p] ? 'مفتاحك على الجهاز' : (PROXY ? 'على السيرفر' : 'من غير مفتاح'));
+  const go = $('#acGo');
+  go.onclick = () => { closeSheets(); setTab('room'); const i = $('#inp'); i.value = 'مع ' + a.name + ': '; i.focus(); };
+  $('#acSheet').classList.add('on');
+}
+function closeSheets(){
+  document.querySelectorAll('.sheet').forEach(s => s.classList.remove('on'));
+}
+function openMeeting(){
+  const list = $('#mList'); list.innerHTML = '';
+  const core = {rana:1, karim:1, salma:1, tarek:1};
+  AGENTS.forEach(a => {
+    const row = el('label','pitem');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = a.id; cb.checked = !!core[a.id];
+    const d = el('span','pd'); d.style.background = a.color;
+    row.appendChild(cb); row.appendChild(d);
+    row.appendChild(el('span','pn', a.name));
+    row.appendChild(el('span','pr', a.role));
+    list.appendChild(row);
+  });
+  $('#meetSheet').classList.add('on');
+}
+function meetStart(){
+  const topic = ($('#mTopic').value || '').trim();
+  const client = ($('#mClient').value || '').trim();
+  const brief = ($('#mBrief').value || '').trim();
+  const goal = ($('#mGoal').value || '').trim();
+  const ids = Array.from(document.querySelectorAll('#mList input:checked')).map(i => i.value);
+  if(!topic){ toast('اكتب موضوع الاجتماع الأول'); return; }
+  if(!ids.length){ toast('اختار مشارك واحد على الأقل'); return; }
+  if(state.running){ toast('فيه شغل شغال، استنى يخلص'); return; }
+  closeSheets();
+  setTab('room');
+  const task = 'اجتماع عمل\nالموضوع: ' + topic + '\nالعميل: ' + (client || 'غير محدد') + '\nالبريف: ' + (brief || '—') + '\nالهدف: ' + (goal || '—');
+  addMsg({kind:'sys', text:'اجتماع بدأ · ' + topic + ' · ' + ids.length + ' مشاركين'});
+  state.running = true; $('#send').disabled = true; renderCnts();
+  meetingRun(task, ids).catch(e => {
+    clearTyping();
+    const msg = (e && e.message) ? e.message : 'حصل خطأ في الاجتماع. جرّب تاني.';
+    addMsg({kind:'err', text: msg});
+    toast(msg.slice(0, 70));
+  }).finally(() => { clearTyping(); state.running = false; $('#send').disabled = false; renderCnts(); });
+}
+async function meetingRun(task, ids){
+  resetDead(); bumpStat('tasks');
+  const parts = ids.map(agentOf).filter(Boolean);
+  for(const a of parts){
+    typing(a.id);
+    const out = await ask(a.model, systemFor(a), task + '\n\nكلام اللي قبلك في الاجتماع:\n' + (transcript() || '(لسه مفيش)') + '\n\nدورك انت (' + a.role + '): شارك في الاجتماع من زاويتك، ٢ لـ٤ جمل، وابنِ على اللي قبلك.');
+    clearTyping();
+    addMsg({kind:'agent', agent:a.id, name:a.name, role:a.role, text:out.text, modelLabel:labelOf(out)});
+  }
+  const closer = parts.filter(p => p.id === 'tarek')[0] || agentOf('amir');
+  typing(closer.id);
+  const fin = await ask(closer.model, 'انت ' + closer.name + '، ' + closer.role + ' في «غرفة الوكلاء». بتجمّع نتيجة الاجتماع في ناتج نهائي جاهز للاستخدام، عربي سليم وبعامية مصرية مفهومة.', task + '\n\nكلام الاجتماع:\n' + transcript() + '\n\nطلّع الناتج النهائي: سطر عنوان، وبعده النص الكامل منظّم، وبعده ٣ خطوات تنفيذ. من غير أي كلام عن نفسك.');
+  clearTyping();
+  addMsg({kind:'agent', agent:closer.id, name:closer.name, role:closer.role, text:'الاجتماع خلص. الناتج جاهز في تاب «الناتج».', modelLabel:labelOf(fin)});
+  finishResult(task, fin.text, 'live');
+}
+
 /* ---------- ui ---------- */
 function setTab(name){
   hideToast();
   document.querySelectorAll('.scr').forEach(s => s.classList.remove('on'));
-  const map = {room:'#scr-room', ideas:'#scr-ideas', agents:'#scr-agents', result:'#scr-result', settings:'#scr-settings'};
+  const map = {office:'#scr-office', room:'#scr-room', ideas:'#scr-ideas', agents:'#scr-agents', result:'#scr-result', settings:'#scr-settings'};
   $(map[name]).classList.add('on');
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   if(name === 'result') $('#resDot').classList.remove('on');
-  const subs = {room:roomSub(), ideas:'اختار فكرة أو اكتب فكرتك', agents:'الأدوار وحدود الطبقة المجانية', result: state.result ? 'آخر ناتج جاهز' : 'لسه مفيش ناتج', settings:'المفاتيح والموديلات'};
+  const subs = {office:'مكتب الوكلاء · ' + AGENTS.length + ' موظف', room:roomSub(), ideas:'اختار فكرة أو اكتب فكرتك', agents:'الأدوار وحدود الطبقة المجانية', result: state.result ? 'آخر ناتج جاهز' : 'لسه مفيش ناتج', settings:'المفاتيح والموديلات'};
   $('#sub').textContent = subs[name] || '';
+  if(name === 'office'){ renderOffice(); renderCnts(); save(LS.view, 'office'); }
+  if(name === 'room'){ save(LS.view, 'chat'); }
   if(name === 'agents'){ renderAgents(); renderUsage(); }
   if(name === 'ideas') renderIdeas();
   if(name === 'result') renderResult();
@@ -639,6 +789,7 @@ async function fullRun(task){
 }
 
 function finishResult(task, text, mode){
+  bumpStat('done');
   state.result = {task, text, mode, at: new Date().toLocaleString('ar-EG', {hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'})};
   save(LS.result, state.result);
   renderResult();
@@ -658,6 +809,7 @@ async function send(){
   }
   inp.value = ''; inp.style.height = 'auto';
   state.running = true; $('#send').disabled = true;
+  bumpStat('tasks'); renderCnts();
   addMsg({kind:'me', text});
   try {
     resetDead();
@@ -715,6 +867,22 @@ function boot(){
     $('#ideaInp').value = '';
     startIdea(v);
   });
+
+  document.querySelectorAll('.viewsw button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.view === 'office' ? 'office' : 'room')));
+  const mf = $('#meetFab'); if(mf) mf.addEventListener('click', openMeeting);
+  const mc = $('#meetClose'); if(mc) mc.addEventListener('click', closeSheets);
+  const ms = $('#mStart'); if(ms) ms.addEventListener('click', meetStart);
+  const ma = $('#mAll'); if(ma) ma.addEventListener('click', () => {
+    const boxes = Array.from(document.querySelectorAll('#mList input'));
+    const allOn = boxes.every(b => b.checked);
+    boxes.forEach(b => { b.checked = !allOn; });
+    ma.textContent = allOn ? 'اختار الكل' : 'شيل الكل';
+  });
+  const acx = $('#acClose'); if(acx) acx.addEventListener('click', closeSheets);
+  document.querySelectorAll('.sheet').forEach(s => s.addEventListener('click', e => { if(e.target === s) closeSheets(); }));
+  window.addEventListener('resize', () => { if($('#scr-office').classList.contains('on')) renderOffice(); });
+  renderCnts();
+  setTab(load(LS.view, 'office') === 'chat' ? 'room' : 'office');
 
   document.addEventListener('click', hideToast, true);
   if('serviceWorker' in navigator){
