@@ -1,6 +1,6 @@
 /* غرفة الوكلاء — service worker
    الشبكة الأول دايمًا، والكاش للطوارئ بس. عشان أول تحميل بعد أي نشر يجيب النسخة الجديدة. */
-const CACHE = 'ghorfa-v21';
+const CACHE = 'ghorfa-v22';
 const ASSETS = ['./', './index.html', './app-v11.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -11,7 +11,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(ks => Promise.all(ks.filter(k => k !== CACHE && k.indexOf('ghorfa-') === 0).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

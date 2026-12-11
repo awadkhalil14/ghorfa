@@ -966,8 +966,8 @@ document.addEventListener('DOMContentLoaded', boot);
 (function(){
   function heal(){
     var jobs = [];
-    try { if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){ jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(r){ return r.unregister(); })); })); } } catch(e){}
-    try { if(window.caches && caches.keys){ jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); })); } } catch(e){}
+    try { if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){ jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.filter(function(r){ return ((r.scriptURL||'') + ' ' + (r.scope||'')).indexOf('ghorfa') > -1; }).map(function(r){ return r.unregister(); })); })); } } catch(e){}
+    try { if(window.caches && caches.keys){ jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k.indexOf('ghorfa') === 0; }).map(function(k){ return caches.delete(k); })); })); } } catch(e){}
     function go(){ var u = './index.html?fresh=' + Date.now(); try { location.replace(u); } catch(e){ location.href = u; } }
     Promise.all(jobs).catch(function(){}).then(function(){ setTimeout(go, 40); });
     setTimeout(go, 1200);
