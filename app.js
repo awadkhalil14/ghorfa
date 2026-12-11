@@ -42,7 +42,8 @@ const $ = s => document.querySelector(s);
 const el = (tag, cls, txt) => { const n = document.createElement(tag); if(cls) n.className = cls; if(txt!=null) n.textContent = txt; return n; };
 const agentOf = id => AGENTS.find(a => a.id === id);
 let toastTimer;
-function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('on'), 2600); }
+function hideToast(){ const t = $('#toast'); if(t) t.classList.remove('on'); clearTimeout(toastTimer); toastTimer = null; }
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 1900); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- errors ---------- */
@@ -221,6 +222,7 @@ function startIdea(text){
 
 /* ---------- ui ---------- */
 function setTab(name){
+  hideToast();
   document.querySelectorAll('.scr').forEach(s => s.classList.remove('on'));
   const map = {room:'#scr-room', ideas:'#scr-ideas', agents:'#scr-agents', result:'#scr-result', settings:'#scr-settings'};
   $(map[name]).classList.add('on');
@@ -525,6 +527,7 @@ function boot(){
     startIdea(v);
   });
 
+  document.addEventListener('click', hideToast, true);
   if('serviceWorker' in navigator){
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(()=>{}); });
   }
