@@ -14,10 +14,10 @@ const AGENTS = [
   {id:'reem',    name:'ريم',    role:'مختبر جودة',     desc:'بتختبر الناتج قبل ما يتسلّم',          color:'#3B6E8F', model:'openrouter'}
 ];
 const DEPTS = [
-  {id:'mgmt',    name:'الإدارة',           ids:['amir']},
-  {id:'content', name:'المحتوى والتسويق',  ids:['rana','karim','salma']},
-  {id:'tech',    name:'التقنية والحسابات', ids:['mona','youssef','hala','nour']},
-  {id:'quality', name:'الجودة والمراجعة',  ids:['tarek','reem']}
+  {id:'mgmt',    name:'الإدارة',           short:'الإدارة',  ids:['amir']},
+  {id:'content', name:'المحتوى والتسويق',  short:'المحتوى',  ids:['rana','karim','salma']},
+  {id:'tech',    name:'التقنية والحسابات', short:'التقنية',  ids:['mona','youssef','hala','nour']},
+  {id:'quality', name:'الجودة والمراجعة',  short:'الجودة',   ids:['tarek','reem']}
 ];
 const GRID = {amir:[1,1], rana:[0,0], karim:[1,0], salma:[2,0], mona:[3,0], youssef:[0,1], hala:[2,1], nour:[3,1], tarek:[0,2], reem:[1,2]};
 const ROOMGRID = [2.5, 2.15];
@@ -366,65 +366,135 @@ function renderCnts(){
     w.appendChild(d);
   });
 }
-function officeLayout(w, h){
-  const zones = {mgmt:[0.50,0.18], content:[0.24,0.45], tech:[0.76,0.45], quality:[0.50,0.76], room:[0.50,0.47]};
-  const pts = {}, boxes = [];
-  DEPTS.forEach(d => {
-    const z = zones[d.id] || [0.5,0.5];
-    const cx = z[0]*w, cy = z[1]*h;
-    const n = d.ids.length, cols = n >= 3 ? 2 : 1;
-    const dx = Math.min(84, Math.max(64, w*0.20)), dy = 58;
-    const rows = Math.ceil(n/cols);
-    const ps = [];
-    d.ids.forEach((id, i) => {
-      const r = Math.floor(i/cols), c = i % cols;
-      const x = cx + (c - (cols-1)/2)*dx + (r % 2 ? 12 : 0);
-      const y = cy + (r - (rows-1)/2)*dy;
-      pts[id] = {x:x, y:y}; ps.push(pts[id]);
-    });
-    if(ps.length){
-      const xs = ps.map(p=>p.x), ys = ps.map(p=>p.y);
-      boxes.push({name:d.name,
-        x1:Math.max(2, Math.min.apply(null,xs)-44), x2:Math.min(w-2, Math.max.apply(null,xs)+44),
-        y1:Math.max(14, Math.min.apply(null,ys)-30), y2:Math.min(h-6, Math.max.apply(null,ys)+38)});
-    }
+const BILL = 'rotateZ(45deg) rotateX(-56deg)';
+const LAYOUT = {
+  content:{x:-104,y:-88,w:126,h:112,desks:[[-28,-26],[28,-26],[0,14]]},
+  tech:   {x:104, y:-88,w:126,h:112,desks:[[-28,-26],[28,-26],[-28,14],[28,14]]},
+  mgmt:   {x:-104,y:90, w:126,h:92,desks:[[0,-6]]},
+  quality:{x:104, y:90, w:126,h:92,desks:[[-28,-20],[28,-20]]}
+};
+function mkel(tag, cls, css){
+  const n = document.createElement(tag);
+  if(cls) n.className = cls;
+  if(css) n.style.cssText = css;
+  return n;
+}
+function box3(w, h, d, top, front, side){
+  const b = mkel('div','b3','width:'+w+'px;height:'+h+'px;left:'+(-w/2)+'px;top:'+(-h/2)+'px');
+  b.appendChild(mkel('div','f','left:0;top:100%;width:'+w+'px;height:'+d+'px;background:'+front+';transform-origin:top center;transform:rotateX(90deg)'));
+  b.appendChild(mkel('div','f','left:100%;top:0;width:'+d+'px;height:'+h+'px;background:'+side+';transform-origin:left center;transform:rotateY(90deg)'));
+  b.appendChild(mkel('div','f','inset:0;background:'+top+';transform:translateZ('+d+'px)'));
+  return b;
+}
+const SY = 1.98;
+const LABPOS = {quality:'left:10px;'};
+const LAB = {content:['left',6], tech:['right',6], mgmt:['left',6], quality:['left',6]};
+const DEPT_TINT = {content:['#CFE2EE','#EAF4FA'], tech:['#C9DCF0','#E6F0FA'], mgmt:['#F2E4CE','#FBF2E3'], quality:['#D2E7D2','#EAF5EA']};
+function deptPlate(d, L){
+  const p = mkel('div','plate3','left:'+(L.x-L.w/2)+'px;top:'+(L.y-L.h/2)+'px;width:'+L.w+'px;height:'+L.h+'px');
+  const tint = DEPT_TINT[d.id] || ['#E7F0F5','#F8FCFE'];
+  p.appendChild(mkel('div','pfloor','inset:0;background:linear-gradient(160deg,'+tint[1]+','+tint[0]+');border:1px solid rgba(96,128,145,.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7);transform:translateZ(1px)'));
+  p.appendChild(mkel('div','wall','left:0;top:0;width:'+L.w+'px;height:40px;background:linear-gradient(rgba(246,252,255,.95),rgba(206,222,232,.95));border:1px solid rgba(120,150,165,.5);transform-origin:top center;transform:rotateX(90deg)'));
+  p.appendChild(mkel('div','wall','left:0;top:0;width:40px;height:'+L.h+'px;background:linear-gradient(90deg,rgba(246,252,255,.95),rgba(210,226,236,.95));border:1px solid rgba(120,150,165,.5);transform-origin:left center;transform:rotateY(90deg)'));
+  const nm = mkel('div','pname','');
+  nm.textContent = d.short || d.name;
+  const lp = (LABPOS[d.id] || null);
+  nm.style.cssText = (lp || (L.x<0 ? 'left:6px;' : 'right:6px;'))+'top:'+(L.h-19)+'px;text-align:center;padding:2px 6px;border-radius:5px;background:#FFFFFF;color:#12405B;border:1px solid rgba(96,128,145,.5);box-shadow:0 2px 6px rgba(6,16,24,.25);transform:translateZ(3px)';
+  p.appendChild(nm);
+  return p;
+}
+function deskObj(a, dx, dy){
+  const o = mkel('div','obj','left:'+dx+'px;top:'+dy+'px');
+  o.appendChild(box3(48,32,13,'#FFFFFF','#D9E3EA','#C2D0D8'));
+  const kb = box3(14,4,1.5,'#EDF2F5','#C9D6DE','#B9C7D0');
+  kb.style.left = '-7px'; kb.style.top = '2px'; kb.style.transform = 'translateZ(13px)';
+  o.appendChild(kb);
+  const mon = box3(20,3,9,'#3C5566','#16242E','#22333F');
+  mon.style.left = '-10px'; mon.style.top = '-14px'; mon.style.transform = 'translateZ(13px)';
+  o.appendChild(mon);
+  const ch = box3(14,7,9,'#B7C9D4','#93A9B6','#8298A5');
+  ch.style.left = '-7px'; ch.style.top = '-27px';
+  o.appendChild(ch);
+  const p = mkel('div','bill','left:-10px;top:-48px;width:20px;height:30px;transform:translateZ(16px) '+BILL);
+  p.appendChild(mkel('div','f','left:5px;top:0;width:10px;height:10px;border-radius:50%;background:#EBC6A8'));
+  p.appendChild(mkel('div','f','left:5px;top:-1px;width:10px;height:4px;border-radius:5px 5px 0 0;background:#3A2E28'));
+  p.appendChild(mkel('div','f','left:-1px;top:10px;width:5px;height:13px;border-radius:3px;background:'+a.color+';filter:brightness(.86)'));
+  p.appendChild(mkel('div','f','left:16px;top:10px;width:5px;height:13px;border-radius:3px;background:'+a.color+';filter:brightness(.86)'));
+  p.appendChild(mkel('div','f','left:1px;top:9px;width:18px;height:18px;border-radius:7px 7px 3px 3px;background:'+a.color));
+  o.appendChild(p);
+  const hit = mkel('div','hit','left:-30px;top:-46px;width:60px;height:80px;transform:translateZ(2px)');
+  hit.addEventListener('click', () => showCaption(a));
+  o.appendChild(hit);
+  return o;
+}
+function meetingObj(){
+  const o = mkel('div','obj','left:0px;top:0px');
+  const plat = box3(132,88,11,'#9CBCD2','#7E9BB0','#6C879B');
+  o.appendChild(plat);
+  const t = box3(74,40,13,'#FFFFFF','#E2EAF0','#CBD8E0');
+  t.style.transform = 'translateZ(22px)';
+  o.appendChild(t);
+  const scr = box3(34,5,16,'#2C4453','#16242E','#22333F');
+  scr.style.left = '-17px'; scr.style.top = '-21px'; scr.style.transform = 'translateZ(22px)';
+  o.appendChild(scr);
+  [[-25,-26],[25,-26],[-25,26],[0,26],[25,26]].forEach(c => {
+    const ch = box3(16,16,11,'#89A5B7','#6C8697','#5F7889');
+    ch.style.left = (c[0]-8.5)+'px'; ch.style.top = (c[1]-8.5)+'px'; ch.style.transform = 'translateZ(11px)';
+    o.appendChild(ch);
   });
-  pts.__room = {x:zones.room[0]*w, y:zones.room[1]*h};
-  return {pts:pts, boxes:boxes};
+  const hit = mkel('div','hit','left:-66px;top:-44px;width:132px;height:88px;transform:translateZ(10px)');
+  hit.addEventListener('click', openMeeting);
+  o.appendChild(hit);
+  return o;
 }
 function renderOffice(){
   const stage = $('#ostage'); if(!stage) return;
+  let sc = stage.querySelector('#scene');
+  if(!sc){ sc = mkel('div','scene',''); sc.id = 'scene'; stage.appendChild(sc); }
   const w = stage.clientWidth || 360, h = stage.clientHeight || 420;
-  stage.querySelectorAll('.desk,.oroom,.deptbox').forEach(n => n.remove());
-  const L = officeLayout(w, h), pts = L.pts;
-  L.boxes.forEach(bx => {
-    const b = el('div','deptbox');
-    b.style.left = bx.x1+'px'; b.style.top = bx.y1+'px';
-    b.style.width = (bx.x2-bx.x1)+'px'; b.style.height = (bx.y2-bx.y1)+'px';
-    b.appendChild(el('span','dname', bx.name));
-    stage.appendChild(b);
+  const k = Math.max(0.5, Math.min(2.2, Math.min((w - 2)/508, (h - 4)/636)));
+  window.__limPlan = (w*0.44)/k*Math.SQRT2;
+  sc.style.setProperty('--k', String(k));
+  sc.style.setProperty('--sy', String(SY));
+  sc.innerHTML = '';
+  sc.appendChild(mkel('div','basefloor','left:-460px;top:-390px;width:920px;height:780px;transform:translateZ(-3px)'));
+  DEPTS.forEach(d => {
+    const L = LAYOUT[d.id]; if(!L) return;
+    sc.appendChild(deptPlate(d, L));
+    d.ids.forEach((id, i) => {
+      const a = agentOf(id); if(!a) return;
+      const pos = L.desks[i] || L.desks[L.desks.length-1];
+      sc.appendChild(deskObj(a, L.x + pos[0], L.y + pos[1]));
+    });
   });
-  const rp = pts.__room;
-  const room = el('button','oroom'); room.type = 'button';
-  room.style.left = rp.x+'px'; room.style.top = rp.y+'px';
-  room.appendChild(el('span','rtile'));
-  room.appendChild(el('span','rnm','قاعة الاجتماعات'));
-  room.addEventListener('click', openMeeting);
-  stage.appendChild(room);
-  AGENTS.forEach(a => {
-    const pt = pts[a.id]; if(!pt) return;
-    const b = el('button','desk'); b.type = 'button';
-    b.style.left = pt.x+'px'; b.style.top = pt.y+'px';
-    const tile = el('span','dtile');
-    tile.style.background = a.color + '1F'; tile.style.borderColor = a.color + '66';
-    b.appendChild(tile);
-    const av = el('span','dav', a.name.slice(0,1)); av.style.background = a.color;
-    b.appendChild(av);
-    b.appendChild(el('span','dnm', a.name));
-    b.appendChild(el('span','drl', a.role));
-    b.addEventListener('click', () => openAgentCard(a.id));
-    stage.appendChild(b);
-  });
+  sc.appendChild(meetingObj());
+  const A = 56*Math.PI/180, ca = Math.cos(A), sa = Math.sin(A);
+  const proj = (px,py,pz) => [((px+py)/Math.SQRT2)*k, (((-px+py)/Math.SQRT2)*ca - pz*sa)*k*SY];
+  let ov = stage.querySelector('#olabels');
+  if(!ov){ ov = mkel('div','olabels','position:absolute;inset:0;pointer-events:none;z-index:4'); ov.id = 'olabels'; stage.appendChild(ov); }
+  ov.innerHTML = '';
+  const cx = w/2, cy = h*0.45;
+  const addLab = (txt, px, py, pz, cls, dy) => {
+    const q = proj(px,py,pz);
+    const el = mkel('div','ntag '+cls,'left:'+(cx+q[0])+'px;top:'+(cy+q[1]+(dy||0))+'px');
+    el.textContent = txt; ov.appendChild(el);
+  };
+  addLab('قاعة الاجتماعات', 0, 44, 9, 'ntag-m', 24);
+  let cap = stage.querySelector('#capbar');
+  if(!cap){
+    cap = mkel('div','capbar',''); cap.id = 'capbar';
+    cap.addEventListener('click', () => { const a = cap._a; if(a) openAgentCard(a.id); });
+    stage.appendChild(cap);
+  }
+  if(cap._a) cap.innerHTML = capName(cap._a);
+  if(location.search.indexOf('cap=1')>-1 && !cap._a){ setTimeout(() => showCaption(agentOf('mona')), 60); }
+}
+function capName(a){
+  return '<b>'+a.name+'</b><span class="r">'+a.role+'</span>';
+}
+function showCaption(a){
+  const cap = $('#capbar'); if(!cap) return;
+  cap._a = a; cap.innerHTML = capName(a); cap.classList.add('on');
 }
 function openAgentCard(id){
   const a = agentOf(id); if(!a) return;
