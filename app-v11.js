@@ -452,7 +452,8 @@ function renderOffice(){
   let sc = stage.querySelector('#scene');
   if(!sc){ sc = mkel('div','scene',''); sc.id = 'scene'; stage.appendChild(sc); }
   const w = stage.clientWidth || 360, h = stage.clientHeight || 420;
-  const k = Math.max(0.5, Math.min(2.2, Math.min((w - 2)/508, (h - 4)/636)));
+  const kfit = Math.min((w - 2)/(w < 480 ? 552 : 508), (h - 4)/636);
+  const k = Math.max(0.5, Math.min(2.2, kfit));
   window.__limPlan = (w*0.44)/k*Math.SQRT2;
   sc.style.setProperty('--k', String(k));
   sc.style.setProperty('--sy', String(SY));
